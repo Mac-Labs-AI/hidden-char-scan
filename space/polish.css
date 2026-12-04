@@ -695,3 +695,148 @@ html::before {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* Project logo (brand/logo-icon.svg, inlined). Replaces the old CSS h mark. */
+.hcs-kicker .hcs-logo,
+.hcs-logo {
+  display: block !important;
+  flex: 0 0 auto !important;
+  width: 1.75rem !important;
+  height: 1.75rem !important;
+  min-width: 1.75rem !important;
+  max-width: none !important;
+  margin: 0 !important;
+}
+.hcs-kicker {
+  gap: 0.7rem !important;
+  line-height: 1 !important;
+}
+.hcs-kicker > span { display: inline-block; padding-top: 0.05rem; }
+#hcs-footer-copy .hcs-footer-sig {
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 0.7rem !important;
+}
+#hcs-footer-copy .hcs-logo-sm {
+  width: 1.4rem !important;
+  height: 1.4rem !important;
+  min-width: 1.4rem !important;
+  margin-top: 0.05rem !important;
+}
+
+/* Compact, single-line upload drop zone with plain wording. */
+#hcs-upload button.upload-container {
+  height: auto !important;
+  min-height: 3.6rem !important;
+  padding: 0.75rem 1rem !important;
+  cursor: pointer !important;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+#hcs-upload button.upload-container:hover,
+#hcs-upload button.upload-container:focus-visible {
+  border-color: var(--hcs-copper) !important;
+  background: var(--hcs-ink-raised) !important;
+}
+#hcs-upload [data-testid="upload-text"] {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.6rem !important;
+  min-height: 0 !important;
+  font-size: 0 !important;
+  line-height: 1 !important;
+  color: var(--hcs-cream-dim) !important;
+}
+#hcs-upload [data-testid="upload-text"] .or { display: none !important; }
+#hcs-upload [data-testid="upload-text"]::after {
+  content: "Drop a text file here, or click to browse";
+  font-family: var(--hcs-sans);
+  font-size: 0.86rem;
+  color: var(--hcs-cream-dim);
+}
+#hcs-upload [data-testid="upload-icon"],
+#hcs-upload .icon-wrap {
+  width: 1rem !important;
+  height: 1rem !important;
+  margin: 0 !important;
+  color: var(--hcs-copper) !important;
+}
+
+/* Header pills sit on one line at desktop width, like Pages. */
+.hcs-pills { gap: 0.4rem !important; }
+.hcs-pills li {
+  padding: 0.2rem 0.55rem !important;
+  letter-spacing: 0.06em !important;
+  white-space: nowrap !important;
+}
+
+#hcs-footer-copy a {
+  padding: 0 !important;
+  margin: 0 !important;
+  background: none !important;
+  border: 0 !important;
+}
+
+#hcs-results .hcs-sev {
+  display: inline-block !important;
+  width: auto !important;
+  white-space: nowrap !important;
+  line-height: 1.3 !important;
+}
+#hcs-upload {
+  border: 0 !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.hcs-pills { gap: 0.35rem !important; }
+.hcs-pills li {
+  padding: 0.18rem 0.5rem !important;
+  letter-spacing: 0.04em !important;
+  font-size: 0.66rem !important;
+}
+
+/* Fail-on select: one bordered field the same height as the Scan button. */
+#hcs-fail-on .secondary-wrap {
+  display: flex !important;
+  align-items: center !important;
+  height: 2.6rem !important;
+  padding: 0 0.7rem 0 0.8rem !important;
+  background: var(--hcs-ink) !important;
+  border: 1px solid var(--hcs-line-strong) !important;
+  border-radius: var(--hcs-radius) !important;
+  transition: border-color 0.15s ease;
+}
+#hcs-fail-on .secondary-wrap:hover,
+#hcs-fail-on .secondary-wrap:focus-within { border-color: var(--hcs-copper) !important; }
+#hcs-fail-on .secondary-wrap input,
+#hcs-fail-on input[role="combobox"] {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  height: 100% !important;
+  font-family: var(--hcs-mono) !important;
+  font-size: 0.84rem !important;
+  color: var(--hcs-cream) !important;
+}
+#hcs-fail-on .icon-wrap { color: var(--hcs-copper) !important; width: 1rem !important; }
+#hcs-fail-on span[data-testid="block-info"] {
+  display: block !important;
+  color: var(--hcs-cream) !important;
+  font-family: var(--hcs-sans) !important;
+  font-size: 0.88rem !important;
+  font-weight: 500 !important;
+  margin: 0 0 0.35rem !important;
+}
+#hcs-scan-btn {
+  height: 2.6rem !important;
+  min-height: 2.6rem !important;
+  font-family: var(--hcs-sans) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em !important;
+  border-radius: var(--hcs-radius) !important;
+}
+#hcs-strict { padding-bottom: 0.6rem !important; }

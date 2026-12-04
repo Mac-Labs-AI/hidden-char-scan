@@ -113,22 +113,14 @@ body::before {
   margin: 0 0 0.85rem;
 }
 
-.hcs-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.15rem;
-  height: 1.15rem;
-  border: 1px solid var(--hcs-copper);
-  color: var(--hcs-copper);
-  font-family: var(--hcs-serif);
-  font-size: 0.82rem;
-  font-style: italic;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-  line-height: 1;
+.hcs-logo {
+  display: block;
+  flex: 0 0 auto;
+  width: 1.75rem;
+  height: 1.75rem;
 }
+
+.hcs-kicker > span { padding-top: 0.05rem; }
 
 h1,
 .hcs-title {
@@ -484,6 +476,66 @@ pre {
 
 .placeholder p { margin: 0.35rem 0; }
 
+.demo-live {
+  background: var(--hcs-ink-raised);
+  border: 1px solid var(--hcs-line);
+  border-top: 2px solid var(--hcs-copper);
+  border-radius: var(--hcs-radius);
+  padding: 1.25rem 1.35rem 1.1rem;
+  max-width: 42rem;
+}
+
+.demo-live p { margin: 0.45rem 0; }
+
+.demo-live-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--hcs-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--hcs-copper);
+}
+
+.demo-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--hcs-info);
+  box-shadow: 0 0 0 3px rgba(91, 143, 126, 0.2);
+}
+
+.demo-live-meta {
+  font-family: var(--hcs-mono);
+  font-size: 0.82rem;
+  color: var(--hcs-cream-mute);
+}
+
+.demo-cta,
+.demo-cta:hover {
+  border-bottom: 0;
+}
+
+.demo-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+  padding: 0.6rem 1.05rem;
+  border-radius: var(--hcs-radius);
+  background: var(--hcs-copper);
+  color: var(--hcs-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.demo-cta:hover,
+.demo-cta:focus-visible {
+  background: var(--hcs-copper-hover);
+  color: var(--hcs-ink);
+}
+
 .placeholder .planned {
   font-family: var(--hcs-mono);
   font-size: 0.84rem;
@@ -613,9 +665,16 @@ footer {
 
 footer p { margin: 0.25rem 0; }
 
-footer .hcs-mark {
-  margin-right: 0.35rem;
-  vertical-align: -0.15rem;
+.footer-sig {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.hcs-logo-sm {
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-top: 0.05rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

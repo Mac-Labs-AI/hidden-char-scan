@@ -37,6 +37,8 @@ def test_shipped_text_is_plain_ascii_and_clean(path: Path) -> None:
 @pytest.mark.parametrize("path", DOC_FILES, ids=lambda p: p.name)
 def test_no_machine_names_home_paths_or_vendor_links(path: Path) -> None:
     text = path.read_text(encoding="utf-8").lower()
+    # The project's own live demo Space is the only Hugging Face Space link allowed.
+    text = text.replace("https://huggingface.co/spaces/mackenzietechdocs/hidden-char-scan", "")
     for needle in ("/home/", "/users/", "c:\\users", "grok", "hf.co", "huggingface.co/spaces"):
         assert needle not in text, (path.name, needle)
     # The project's own public repository URL is the only GitHub link allowed.
@@ -68,7 +70,10 @@ def test_repo_workflows_are_separate_from_the_example() -> None:
     assert "pip install -e \".[dev]\"" in test_wf or 'pip install -e ".[dev]"' in test_wf
     assert "python -m pytest" in test_wf
     assert "3.11" in test_wf and "3.12" in test_wf
-    assert "python -m pip install ." in scan_wf
+    assert "-m pip install ." in scan_wf
+    # The install must not leave setuptools output in the scanned tree.
+    assert '"$RUNNER_TEMP/hcs-install"' in scan_wf
+    assert "rm -rf build ./*.egg-info src/*.egg-info" in scan_wf
     assert "if: always()" in scan_wf and "upload-sarif" in scan_wf
     assert "continue-on-error" not in scan_wf
     assert "baseline" not in scan_wf.split("run:")[-1].lower() or "--baseline" not in scan_wf

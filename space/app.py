@@ -27,6 +27,18 @@ from demo import (
 ROOT = Path(__file__).resolve().parent
 CSS = (ROOT / "theme.css").read_text(encoding="utf-8")
 
+
+def _logo_svg(css_class: str) -> str:
+    """Inline the project icon (brand/logo-icon.svg) as decorative markup."""
+    svg = (ROOT / "brand" / "logo-icon.svg").read_text(encoding="utf-8").strip()
+    svg = svg.replace("<title>hidden-char-scan</title>", "")
+    svg = svg.replace(' role="img" aria-label="hidden-char-scan"', "")
+    return svg.replace("<svg ", f'<svg class="{css_class}" aria-hidden="true" focusable="false" ', 1)
+
+
+LOGO_KICKER = _logo_svg("hcs-logo")
+LOGO_FOOTER = _logo_svg("hcs-logo hcs-logo-sm")
+
 COPPER = gr.themes.Color(
     c50="#F8F0E4",
     c100="#F0E0C8",
@@ -123,19 +135,20 @@ THEME = (
     )
 )
 
-HEADER_HTML = """
+HEADER_HTML = f"""
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&amp;display=swap">
 <div id="hcs-header">
   <div class="hcs-masthead">
     <div class="hcs-lockup">
-      <p class="hcs-kicker"><span class="hcs-mark" aria-hidden="true">h</span> Mac Labs AI</p>
+      <p class="hcs-kicker">{LOGO_KICKER}<span>Mac Labs AI</span></p>
       <h1 class="hcs-title" aria-label="hidden-char-scan"><span class="wm-lead">hidden-char-</span><span class="wm-scan">scan</span></h1>
       <p class="hcs-lede">A Python detector for hidden format characters, bidirectional controls, and lookalike letters already present in text.</p>
       <ul class="hcs-pills">
         <li>MIT License</li>
-        <li>Detector only</li>
-        <li>15 detectors</li>
         <li>Python 3.11+</li>
+        <li>Standard library</li>
+        <li>15 detectors</li>
+        <li>Detector only</li>
       </ul>
       <p class="hcs-note">This demo only reports characters already in the input. It does not rewrite files, and it is not a general security auditor. A command-line tool, a portable agent skill, and an optional MCP server ship in the package; this page is only the demo.</p>
     </div>
@@ -171,9 +184,9 @@ HEADER_HTML = """
 </div>
 """
 
-FOOTER_HTML = """
+FOOTER_HTML = f"""
 <div id="hcs-footer-copy">
-  <p><span class="hcs-mark" aria-hidden="true">h</span> Mackenzie O&#8217;Brien, Mac Labs AI. MIT License. The scanner never emits raw bidirectional, invisible, or confusable characters in its findings. Source code: <a href="https://github.com/Mac-Labs-AI/hidden-char-scan">github.com/Mac-Labs-AI/hidden-char-scan</a>.</p>
+  <p class="hcs-footer-sig">{LOGO_FOOTER}<span>Mackenzie O&#8217;Brien, Mac Labs AI. MIT License. The scanner never emits raw bidirectional, invisible, or confusable characters in its findings. Source code: <a href="https://github.com/Mac-Labs-AI/hidden-char-scan">github.com/Mac-Labs-AI/hidden-char-scan</a>.</span></p>
 </div>
 """
 
@@ -387,7 +400,7 @@ def build_app() -> gr.Blocks:
             upload = gr.File(
                 label="Upload a small text file",
                 show_label=False,
-                height=120,
+                height=64,
                 file_count="single",
                 file_types=[
                     ".md",

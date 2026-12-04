@@ -1,4 +1,12 @@
+<p align="center">
+  <img src="docs/brand/logo-lockup.svg" alt="hidden-char-scan" width="520">
+</p>
+
 # hidden-char-scan
+
+**Try it:** [live demo on Hugging Face Spaces](https://huggingface.co/spaces/mackenzietechdocs/hidden-char-scan)
+(free CPU, sample files or your own text). Project page:
+[mac-labs-ai.github.io/hidden-char-scan](https://mac-labs-ai.github.io/hidden-char-scan/)
 
 A Python command-line tool that scans text files for Unicode characters
 that are easy for a person to miss: invisible or format characters,

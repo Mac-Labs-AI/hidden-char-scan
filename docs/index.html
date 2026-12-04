@@ -6,7 +6,9 @@
   <meta name="color-scheme" content="dark">
   <meta name="description" content="hidden-char-scan reports hidden format characters, bidirectional controls, and lookalike letters already present in text files. It is a detector, not a rewriter.">
   <title>hidden-char-scan</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><rect width=%2216%22 height=%2216%22 fill=%22%23161310%22/><text x=%228%22 y=%2212%22 font-size=%2211%22 text-anchor=%22middle%22 fill=%22%23C4894A%22 font-family=%22Georgia%22>h</text></svg>">
+  <link rel="icon" type="image/svg+xml" href="brand/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="brand/logo-icon-32.png">
+  <link rel="apple-touch-icon" href="brand/logo-icon-256.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -15,7 +17,7 @@
     <header class="hero" id="hcs-header">
       <div class="hcs-masthead">
         <div class="hcs-lockup">
-          <p class="hcs-kicker"><span class="hcs-mark" aria-hidden="true">h</span> Mac Labs AI</p>
+          <p class="hcs-kicker"><img class="hcs-logo" src="brand/logo-icon.svg" width="28" height="28" alt="" aria-hidden="true"><span>Mac Labs AI</span></p>
           <h1 class="hcs-title" aria-label="hidden-char-scan"><span class="wm-lead">hidden-char-</span><span class="wm-scan">scan</span></h1>
           <p class="lede">A Python detector for hidden format characters, bidirectional controls, and lookalike letters already present in a file. It reports them. It does not rewrite files, and it is not a general security auditor.</p>
           <ul class="pills">
@@ -137,7 +139,7 @@ python -m hidden_char_scan.mcp</code></pre>
       <section id="illustration">
         <p class="section-kicker">Report shape</p>
         <h2>What a finding looks like</h2>
-        <p class="illust-note"><strong style="font-family: var(--hcs-mono); font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--hcs-copper); display: block; margin-bottom: 0.35rem;">Illustration only</strong> This page does not run the scanner. The specimen above is a labeled artifact. The rows below are a static picture of what the real tool reports, with code points written as <span class="cp">U+XXXX</span>. The live demo is the Hugging Face Space, once it is published.</p>
+        <p class="illust-note"><strong style="font-family: var(--hcs-mono); font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--hcs-copper); display: block; margin-bottom: 0.35rem;">Illustration only</strong> This page does not run the scanner. The specimen above is a labeled artifact. The rows below are a static picture of what the real tool reports, with code points written as <span class="cp">U+XXXX</span>. To run the real scanner on sample files or your own text, use the <a href="https://huggingface.co/spaces/mackenzietechdocs/hidden-char-scan">live demo on Hugging Face Spaces</a>.</p>
         <div class="tabs" role="tablist" aria-label="Sample report illustrations">
           <button type="button" role="tab" id="tab-zwsp" aria-controls="panel-zwsp" aria-selected="true">Zero-width space</button>
           <button type="button" role="tab" id="tab-lookalike" aria-controls="panel-lookalike" aria-selected="false">Lookalike letter</button>
@@ -238,18 +240,19 @@ python -m hidden_char_scan.mcp</code></pre>
       <section id="demo">
         <p class="section-kicker">Live demo</p>
         <h2>Try it on Hugging Face</h2>
-        <div class="placeholder">
-          <strong>Not published yet</strong>
-          <p>A free CPU Gradio Space will run this same scanner on prepared sample files, pasted text, or a small upload. That Space does not exist yet. The address below is a planned name only, not a working link.</p>
-          <p class="planned">Planned Space: mackenzietechdocs/hidden-char-scan<br>on Hugging Face Spaces, cpu-basic (no GPU).</p>
-          <p>When it is published, this section will be updated with the live URL. Until then, run the tool from a local checkout. The same command works for an agent, a hook, or CI.</p>
+        <div class="demo-live">
+          <p class="demo-live-status"><span class="demo-dot" aria-hidden="true"></span>Live on Hugging Face Spaces</p>
+          <p>A free CPU Gradio Space runs this same scanner on prepared sample files, pasted text, or a small upload. Findings are printed as <span class="cp">U+XXXX</span> or <span class="cp">0xFF</span>, never as the raw character. The Space only reports what is already in the input; it has no control that inserts or rewrites characters.</p>
+          <p class="demo-live-meta">mackenzietechdocs/hidden-char-scan · Gradio · cpu-basic (no GPU)</p>
+          <p><a class="demo-cta" href="https://huggingface.co/spaces/mackenzietechdocs/hidden-char-scan">Open the live demo <span aria-hidden="true">&rarr;</span></a></p>
+          <p class="muted">The same command works locally for an agent, a hook, or CI.</p>
         </div>
       </section>
     </main>
 
     <footer>
-      <p><span class="hcs-mark" aria-hidden="true">h</span> Mackenzie O&rsquo;Brien, Mac Labs AI. MIT License.</p>
-      <p>Source code: <a href="https://github.com/Mac-Labs-AI/hidden-char-scan">github.com/Mac-Labs-AI/hidden-char-scan</a></p>
+      <p class="footer-sig"><img class="hcs-logo hcs-logo-sm" src="brand/logo-icon.svg" width="22" height="22" alt="" aria-hidden="true"><span>Mackenzie O&rsquo;Brien, Mac Labs AI. MIT License.</span></p>
+      <p>Source code: <a href="https://github.com/Mac-Labs-AI/hidden-char-scan">github.com/Mac-Labs-AI/hidden-char-scan</a> · Live demo: <a href="https://huggingface.co/spaces/mackenzietechdocs/hidden-char-scan">huggingface.co/spaces/mackenzietechdocs/hidden-char-scan</a></p>
     </footer>
   </div>
 
