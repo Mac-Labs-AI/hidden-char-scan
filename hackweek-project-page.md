@@ -28,7 +28,7 @@ The Hack Week project page is at https://hackweek.opensuse.org/26/projects/hidde
 
 ## Goals for this Hack Week
 
-- Ship an installable Python package (`pip install -e .`) with a `hidden-char-scan` console script.
+- Ship an installable Python package (published on PyPI: `pip install hidden-char-scan`) with a `hidden-char-scan` console script.
 - Cover the main detectors: invisible and format characters, bidirectional controls, mixed-script and confusable letters, combining marks on Latin text, a short curated list of lookalike punctuation and digits, unexpected tag characters, misplaced variation selectors, deprecated controls, noncharacters, and bytes that are not valid UTF-8, with severity that does not drown real findings in noise.
 - Never skip a problem file silently: invalid UTF-8 is still scanned and reported, and unreadable files, directories, and oversize named files are errors with a distinct exit status.
 - Scan the file types agents actually read: markdown, RPM spec and `.changes` files, systemd units, `.desktop` files, JSON (MCP tool descriptors), plain text, and Python or shell source, including extensionless scripts with a shebang line.
@@ -44,6 +44,7 @@ The Hack Week project page is at https://hackweek.opensuse.org/26/projects/hidde
 
 - openSUSE Hack Week 26 project page: https://hackweek.opensuse.org/26/projects/hidden-char-scan
 - Project site (GitHub Pages): https://mac-labs-ai.github.io/hidden-char-scan/
+- PyPI package: https://pypi.org/project/hidden-char-scan/
 - Live demo (Hugging Face Space, free CPU): https://huggingface.co/spaces/mackenzietechdocs/hidden-char-scan
 - Source repository: https://github.com/Mac-Labs-AI/hidden-char-scan
 - README (install, usage, what it flags, and what it does not do): https://github.com/Mac-Labs-AI/hidden-char-scan/blob/main/README.md

@@ -34,14 +34,24 @@ server and a portable agent skill so an AI agent can run it. See
 ## Install
 
 Python 3.11 or newer is required. There are no runtime dependencies beyond the
-standard library.
+standard library. The package is on PyPI
+([pypi.org/project/hidden-char-scan](https://pypi.org/project/hidden-char-scan/)):
 
 ```bash
-pip install -e .
+pip install hidden-char-scan
 ```
 
 That provides the `hidden-char-scan` console script (and `hidden-char-scan-mcp`,
-the optional MCP server). You can also run the module without installing:
+the optional MCP server). To work from a clone instead (for example to change
+the code), install it in editable mode:
+
+```bash
+git clone https://github.com/Mac-Labs-AI/hidden-char-scan.git
+cd hidden-char-scan
+pip install -e .
+```
+
+You can also run the module from a clone without installing:
 
 ```bash
 python -m hidden_char_scan --help
@@ -134,9 +144,9 @@ Every integration runs the same scanner with the same exit status: `0` clean,
 is a workflow that installs the package, runs the scan, fails the job at the
 configured `--fail-on`, and uploads SARIF to code scanning (with `if: always()`
 so findings are uploaded even when the job fails). It also has an optional job
-that scans only the files a pull request changed. The package is not on a
-package index yet, so the example installs from the checkout; the comments show
-the line to use once it is published.
+that scans only the files a pull request changed. The example installs the
+package from PyPI (`pip install hidden-char-scan`). It has not been run on
+GitHub from this tree.
 
 ```yaml
 - name: Scan (fails at --fail-on)
@@ -159,7 +169,7 @@ repos:
         types: [text]
 ```
 
-Install the package first (`pip install -e .` in your checkout) so the command
+Install the package first (`pip install hidden-char-scan`) so the command
 is on PATH. The repository also contains `.pre-commit-hooks.yaml`, so you can use the
 public repository as a normal `repo:` hook. There are no release tags yet, so
 pin `rev:` to a commit SHA.

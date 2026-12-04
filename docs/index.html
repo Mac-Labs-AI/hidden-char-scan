@@ -106,14 +106,13 @@
       <section id="install">
         <p class="section-kicker">Command line</p>
         <h2>Install and run</h2>
-        <p>Python 3.11 or newer is required. There are no runtime dependencies beyond the standard library. The package is not on a package index yet, so install from a clone of the <a href="https://github.com/Mac-Labs-AI/hidden-char-scan">GitHub repository</a>:</p>
-        <pre><code>git clone https://github.com/Mac-Labs-AI/hidden-char-scan.git
-cd hidden-char-scan
-pip install -e .
+        <p>Python 3.11 or newer is required. There are no runtime dependencies beyond the standard library. The package is on <a href="https://pypi.org/project/hidden-char-scan/">PyPI</a>:</p>
+        <pre><code>pip install hidden-char-scan
 hidden-char-scan path/to/file.md
 hidden-char-scan <span class="hcs-dd">--</span>json src/
 hidden-char-scan <span class="hcs-dd">--</span>fail-on medium .
 hidden-char-scan <span class="hcs-dd">--</span>strict <span class="hcs-dd">--</span>fail-on info .</code></pre>
+        <p>To work from source instead, clone the <a href="https://github.com/Mac-Labs-AI/hidden-char-scan">GitHub repository</a> and run <code>pip install -e .</code> in it.</p>
         <p>By default the tool recurses directories, skips VCS and cache folders, and fails the run when a finding at medium severity or higher is present. Information-only findings still appear in the report. Invalid UTF-8 is scanned, not skipped. Config can live in <code>hidden-char-scan.toml</code>, found by walking up toward the repository root.</p>
       </section>
 

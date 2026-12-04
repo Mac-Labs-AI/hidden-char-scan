@@ -34,11 +34,9 @@ jobs:
         with:
           python-version: "3.12"
 
-      # The package is standard-library only. From a checkout of this project:
-      #   python -m pip install ./path/to/hidden-char-scan
-      # Once it is published to a package index, use: python -m pip install hidden-char-scan
+      # The package is standard-library only and is published on PyPI.
       - name: Install hidden-char-scan
-        run: python -m pip install .
+        run: python -m pip install hidden-char-scan
 
       - name: Scan (fails at --fail-on)
         run: hidden-char-scan --fail-on medium --sarif -o hidden-char-scan.sarif .
@@ -66,6 +64,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install hidden-char-scan
-        run: python -m pip install .
+        run: python -m pip install hidden-char-scan
       - name: Scan changed files
         run: hidden-char-scan --fail-on medium --git-diff="origin/${{ github.base_ref }}...HEAD"
