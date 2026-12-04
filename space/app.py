@@ -150,7 +150,7 @@ HEADER_HTML = f"""
         <li>15 detectors</li>
         <li>Detector only</li>
       </ul>
-      <p class="hcs-note">This demo only reports characters already in the input. It does not rewrite files, and it is not a general security auditor. A command-line tool, a portable agent skill, and an optional MCP server ship in the package (<code>pip install hidden-char-scan</code>, Python 3.11+); this page is only the demo.</p>
+      <p class="hcs-note">This demo only reports characters already in the input. It does not rewrite files, and it is not a general security auditor. A command-line tool, a portable agent skill, and an optional MCP server ship in the package; this page is only the demo.</p>
     </div>
     <aside class="hcs-specimen" aria-label="Anatomy of a finding">
       <p class="hcs-specimen-kicker">Anatomy of a finding</p>

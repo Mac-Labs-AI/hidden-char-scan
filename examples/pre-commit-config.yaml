@@ -1,8 +1,8 @@
 # Example .pre-commit-config.yaml entry. The hook scans the files pre-commit
 # passes to it and fails the commit at --fail-on.
 #
-# Install the package first so the command is on PATH:
-#   python -m pip install hidden-char-scan
+# Install the package first so the command is on PATH, from a checkout of this
+# project:   python -m pip install ./path/to/hidden-char-scan
 repos:
   - repo: local
     hooks:

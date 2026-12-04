@@ -26,14 +26,12 @@ rewrite files, and it is not a general security auditor. There is no
 control that inserts or generates hidden characters.
 
 A command-line tool, a portable agent skill, and an optional MCP server
-ship in the package. This Space is only the interactive demo. To run the same
-scanner yourself (Python 3.11+): `pip install hidden-char-scan`.
+ship in the package. This Space is only the interactive demo.
 
 The Python package is vendored in this Space as `hidden_char_scan/` and
 matches package 0.1.0 (standard library only) so the Space does not depend
-on a GitHub URL or a package install. The project icon is `brand/logo-icon.svg`.
+on a GitHub URL. The project icon is `brand/logo-icon.svg`.
 
-- PyPI: https://pypi.org/project/hidden-char-scan/
 - Source code: https://github.com/Mac-Labs-AI/hidden-char-scan
 - Project page: https://mac-labs-ai.github.io/hidden-char-scan/
 - openSUSE Hack Week 26: https://hackweek.opensuse.org/26/projects/hidden-char-scan
