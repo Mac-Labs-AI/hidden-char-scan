@@ -1,0 +1,71 @@
+# Example workflow: scan a repository for hidden or confusable Unicode.
+# Copy to .github/workflows/hidden-char-scan.yml in your project.
+#
+# The scan step exits 1 when a finding reaches --fail-on, and 2 on an error
+# (unreadable input, bad baseline, ...), so the job fails at the level you set.
+# Pin action versions the way your organization does.
+#
+# If you run this workflow on a checkout of hidden-char-scan itself, the scan
+# will FAIL at --fail-on medium: tests/fixtures, space/examples, and
+# src/hidden_char_scan/tables.py contain the characters the tests and the
+# lookalike table are meant to detect. Downstream projects should not need to
+# change the command below. To scan this repository, add for example
+#   --allow-path 'tests/fixtures/**' --allow-path 'space/examples/**'
+# and decide whether tables.py (the lookalike list, not hidden input) should
+# be allow-listed or reviewed as a known finding. Do not baseline-hide findings
+# without review.
+name: hidden-char-scan
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write   # only needed to upload SARIF to code scanning
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The package is standard-library only. From a checkout of this project:
+      #   python -m pip install ./path/to/hidden-char-scan
+      # Once it is published to a package index, use: python -m pip install hidden-char-scan
+      - name: Install hidden-char-scan
+        run: python -m pip install .
+
+      - name: Scan (fails at --fail-on)
+        run: hidden-char-scan --fail-on medium --sarif -o hidden-char-scan.sarif .
+
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('hidden-char-scan.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: hidden-char-scan.sarif
+          category: hidden-char-scan
+
+  # Optional: on pull requests, scan only the files the PR changed.
+  changed-files:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Make origin/<base> available for --git-diff. fetch-depth: 0 is not
+      # always enough on its own for a newly pushed base branch name.
+      - name: Fetch the pull request base
+        run: git fetch --no-tags origin "${{ github.base_ref }}"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install hidden-char-scan
+        run: python -m pip install .
+      - name: Scan changed files
+        run: hidden-char-scan --fail-on medium --git-diff="origin/${{ github.base_ref }}...HEAD"

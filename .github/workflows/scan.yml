@@ -1,0 +1,49 @@
+# Repo-only scan of this hidden-char-scan checkout.
+# Downstream projects should copy examples/github-actions/hidden-char-scan.yml
+# instead: that example's default command has no allow-list.
+name: hidden-char-scan
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install hidden-char-scan
+        run: python -m pip install .
+
+      # The five allow-path values below are only for this repository.
+      # They cover the project's own lookalike table, the test fixtures and
+      # detector-test file that contain the characters under test, and the
+      # Space demo samples (plus the vendored copy of the same table).
+      # They are not a way to hide findings, and they must not be copied into
+      # a downstream project's scan command. This workflow does not use a
+      # baseline and this repository has no hidden-char-scan.toml allow-list.
+      - name: Scan (fails at --fail-on)
+        run: >
+          hidden-char-scan --fail-on medium --sarif -o hidden-char-scan.sarif
+          --allow-path 'tests/fixtures/**'
+          --allow-path 'space/examples/**'
+          --allow-path 'src/hidden_char_scan/tables.py'
+          --allow-path 'space/hidden_char_scan/tables.py'
+          --allow-path 'tests/test_detectors.py'
+          .
+
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('hidden-char-scan.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: hidden-char-scan.sarif
+          category: hidden-char-scan

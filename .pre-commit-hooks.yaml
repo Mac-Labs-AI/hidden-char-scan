@@ -1,0 +1,7 @@
+# Hook definition for use with `repo:` (pin `rev:` to a commit SHA; no release tags yet).
+- id: hidden-char-scan
+  name: hidden-char-scan
+  description: Report hidden, bidirectional, and confusable Unicode characters in text files.
+  entry: hidden-char-scan --fail-on medium
+  language: python
+  types: [text]

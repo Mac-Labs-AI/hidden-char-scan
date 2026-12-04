@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "hidden-char-scan": {
+      "command": "hidden-char-scan-mcp",
+      "args": []
+    }
+  }
+}

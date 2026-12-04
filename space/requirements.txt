@@ -1,0 +1,3 @@
+# Gradio is installed by the Hugging Face Space runtime. Do not pin it here.
+# hidden-char-scan is vendored in this folder as hidden_char_scan/ and has
+# no third-party runtime dependencies (Python 3.11+ standard library only).

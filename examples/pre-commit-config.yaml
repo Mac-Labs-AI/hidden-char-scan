@@ -1,0 +1,20 @@
+# Example .pre-commit-config.yaml entry. The hook scans the files pre-commit
+# passes to it and fails the commit at --fail-on.
+#
+# Install the package first so the command is on PATH, from a checkout of this
+# project:   python -m pip install ./path/to/hidden-char-scan
+repos:
+  - repo: local
+    hooks:
+      - id: hidden-char-scan
+        name: hidden-char-scan
+        entry: hidden-char-scan --fail-on medium
+        language: system
+        types: [text]
+        # To scan whatever is staged instead of pre-commit's file list, use:
+        #   entry: hidden-char-scan --git-staged
+        #   pass_filenames: false
+        #   always_run: true
+# This project also ships a .pre-commit-hooks.yaml (language: python), so you can
+# reference the public repository with `repo:` and `rev:` (a commit SHA; there
+# are no release tags yet) instead of a local hook.

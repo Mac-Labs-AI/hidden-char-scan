@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "hidden-char-scan": {
+      "command": "/ABSOLUTE/PATH/TO/VENV/bin/python",
+      "args": ["-m", "hidden_char_scan.mcp"]
+    }
+  }
+}

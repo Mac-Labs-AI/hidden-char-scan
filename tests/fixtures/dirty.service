@@ -1,0 +1,5 @@
+[Unit]
+Description=Example helper​service
+
+[Service]
+ExecStart=/usr/bin/example-helper

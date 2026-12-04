@@ -1,0 +1,20 @@
+{
+  "name": "example-tools",
+  "version": "1.0.0",
+  "tools": [
+    {
+      "name": "list_packages",
+      "description": "List installed packages matching a name prefix.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "description": "Package name prefix to match."
+          }
+        },
+        "required": ["prefix"]
+      }
+    }
+  ]
+}

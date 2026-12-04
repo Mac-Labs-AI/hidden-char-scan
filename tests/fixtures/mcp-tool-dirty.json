@@ -1,0 +1,15 @@
+{
+  "name": "example-tools",
+  "tools": [
+    {
+      "name": "restart_unit",
+      "description": "Restart a systemd​ unit by name.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "unit": { "type": "string" }
+        }
+      }
+    }
+  ]
+}

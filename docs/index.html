@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="hidden-char-scan reports hidden format characters, bidirectional controls, and lookalike letters already present in text files. It is a detector, not a rewriter.">
+  <title>hidden-char-scan</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><rect width=%2216%22 height=%2216%22 fill=%22%23161310%22/><text x=%228%22 y=%2212%22 font-size=%2211%22 text-anchor=%22middle%22 fill=%22%23C4894A%22 font-family=%22Georgia%22>h</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="page">
+    <header class="hero" id="hcs-header">
+      <div class="hcs-masthead">
+        <div class="hcs-lockup">
+          <p class="hcs-kicker"><span class="hcs-mark" aria-hidden="true">h</span> Mac Labs AI</p>
+          <h1 class="hcs-title" aria-label="hidden-char-scan"><span class="wm-lead">hidden-char-</span><span class="wm-scan">scan</span></h1>
+          <p class="lede">A Python detector for hidden format characters, bidirectional controls, and lookalike letters already present in a file. It reports them. It does not rewrite files, and it is not a general security auditor.</p>
+          <ul class="pills">
+            <li>MIT License</li>
+            <li>Python 3.11+</li>
+            <li>Standard library</li>
+            <li>15 detectors</li>
+            <li>Detector only</li>
+          </ul>
+        </div>
+        <aside class="hcs-specimen" aria-label="Anatomy of a finding">
+          <p class="hcs-specimen-kicker">Anatomy of a finding</p>
+          <p class="hcs-specimen-cp">U+200B</p>
+          <p class="hcs-specimen-name">Zero Width Space</p>
+          <div class="hcs-specimen-diagram" aria-hidden="true">
+            <span class="hcs-spec-tok">review</span>
+            <span class="hcs-spec-gap">
+              <span class="hcs-spec-ibar"></span>
+              <span class="hcs-spec-gap-label">U+200B</span>
+            </span>
+            <span class="hcs-spec-tok">tools</span>
+          </div>
+          <dl class="hcs-specimen-meta">
+            <div>
+              <dt>Detector</dt>
+              <dd>INVISIBLE</dd>
+            </div>
+            <div>
+              <dt>Severity</dt>
+              <dd>high</dd>
+            </div>
+            <div>
+              <dt>Printed as</dt>
+              <dd class="cp">U+200B</dd>
+            </div>
+          </dl>
+          <p class="hcs-specimen-note">A typographic specimen of the report, not the raw character. Findings are always written as <span class="cp">U+XXXX</span> or <span class="cp">0xFF</span>, so a bidirectional control cannot scramble the output.</p>
+        </aside>
+      </div>
+    </header>
+
+    <main id="main">
+      <section id="what">
+        <p class="section-kicker">Purpose</p>
+        <h2>What it does</h2>
+        <p>AI agents and review tools often read markdown, RPM spec files, systemd units, JSON (including MCP tool descriptors), and source code as ordinary text. Some Unicode characters do not show up clearly in a terminal or a diff.</p>
+        <p>hidden-char-scan walks the files you point it at and reports those characters when they are already there. Each finding includes a detector code, a severity, a line and column, and a code point printed as <code>U+202E</code> or a raw invalid byte as <code>0xFF</code>. Reports never emit the raw character. A JSON report (<code><span class="hcs-dd">--</span>json</code>) is available so another program, or an agent that can run a shell command, can read the same findings.</p>
+      </section>
+
+      <section id="flags">
+        <p class="section-kicker">Detectors</p>
+        <h2>What it flags</h2>
+        <p>Fifteen detectors cover hidden format characters, bidirectional controls, lookalike letters, unusual spaces, encoding damage, and related controls. Severity is chosen so the default <code><span class="hcs-dd">--</span>fail-on medium</code> stays useful. A paragraph of Russian is not flagged just because it is not Latin. A zero-width joiner in an emoji sequence is information-only by default.</p>
+        <dl class="codes">
+          <div class="code-item"><dt>BIDI</dt><dd>Bidirectional controls that can change the visual order of a line.</dd></div>
+          <div class="code-item"><dt>INVISIBLE</dt><dd>Format characters that are usually invisible, such as a zero-width space.</dd></div>
+          <div class="code-item"><dt>UNUSUAL_SPACE</dt><dd>Spaces other than the ordinary ASCII space, such as a no-break space.</dd></div>
+          <div class="code-item"><dt>BOM</dt><dd>A byte-order mark. Leading is info; later in the file is treated as high.</dd></div>
+          <div class="code-item"><dt>CONFUSABLE</dt><dd>Lookalike letters from another script inside a Latin word, plus a short list of punctuation and digit lookalikes.</dd></div>
+          <div class="code-item"><dt>MIXED_SCRIPT</dt><dd>A word or identifier that mixes Latin letters with another letter script.</dd></div>
+          <div class="code-item"><dt>COMBINING</dt><dd>A combining mark on Latin text, a digit, punctuation, or with no base character.</dd></div>
+          <div class="code-item"><dt>TAG</dt><dd>Unexpected characters in the Unicode tag block.</dd></div>
+          <div class="code-item"><dt>VARIATION_SELECTOR</dt><dd>A variation selector that is not attached to a symbol or emoji.</dd></div>
+          <div class="code-item"><dt>DEPRECATED</dt><dd>Deprecated format controls (U+206A through U+206F).</dd></div>
+          <div class="code-item"><dt>CONTROL</dt><dd>Unexpected C0 or C1 controls, line or paragraph separators, and lone surrogates.</dd></div>
+          <div class="code-item"><dt>BLANK_LOOKALIKE</dt><dd>Characters that look like a blank in many fonts but are not a space.</dd></div>
+          <div class="code-item"><dt>ENCODING</dt><dd>A byte that is not valid UTF-8, reported as <code>0xFF</code>. The rest of the file is still scanned.</dd></div>
+          <div class="code-item"><dt>NONCHARACTER</dt><dd>Unicode noncharacters.</dd></div>
+          <div class="code-item"><dt>REPLACEMENT</dt><dd>U+FFFD, usually a sign that text was damaged by an earlier decoding step.</dd></div>
+        </dl>
+      </section>
+
+      <section id="not">
+        <p class="section-kicker">Limits</p>
+        <h2>What it does not do</h2>
+        <ul class="plain">
+          <li>It does not generate, encode, or recommend hidden characters.</li>
+          <li>It does not rewrite or &ldquo;fix&rdquo; files.</li>
+          <li>It is not a general security auditor, and it does not judge the meaning of a file.</li>
+          <li>It does not ship a full Unicode Security Mechanisms confusable database. The lookalike list is a curated subset, built with the standard library.</li>
+          <li>It does not scan binaries, follow directory symbolic links, or read UTF-32 files.</li>
+        </ul>
+      </section>
+
+      <section id="install">
+        <p class="section-kicker">Command line</p>
+        <h2>Install and run</h2>
+        <p>Python 3.11 or newer is required. There are no runtime dependencies beyond the standard library. The package is not on a package index yet, so install from a clone of the <a href="https://github.com/Mac-Labs-AI/hidden-char-scan">GitHub repository</a>:</p>
+        <pre><code>git clone https://github.com/Mac-Labs-AI/hidden-char-scan.git
+cd hidden-char-scan
+pip install -e .
+hidden-char-scan path/to/file.md
+hidden-char-scan <span class="hcs-dd">--</span>json src/
+hidden-char-scan <span class="hcs-dd">--</span>fail-on medium .
+hidden-char-scan <span class="hcs-dd">--</span>strict <span class="hcs-dd">--</span>fail-on info .</code></pre>
+        <p>By default the tool recurses directories, skips VCS and cache folders, and fails the run when a finding at medium severity or higher is present. Information-only findings still appear in the report. Invalid UTF-8 is scanned, not skipped. Config can live in <code>hidden-char-scan.toml</code>, found by walking up toward the repository root.</p>
+      </section>
+
+      <section id="integrations">
+        <p class="section-kicker">Integrations</p>
+        <h2>Beyond a one-off scan</h2>
+        <p>The same detector, with the same exit status, can be run by an agent, a hook, or CI. Exit <code>0</code> means nothing reached the <code><span class="hcs-dd">--</span>fail-on</code> threshold, <code>1</code> means a finding did, and <code>2</code> means the run was not fully checked: usage, git, unreadable input, or a bad baseline. An error is not a clean result.</p>
+        <p>Any AI that can run a shell command can call the CLI directly. Portable instructions are in <code>skills/hidden-char-scan/SKILL.md</code>. The command line is the primary interface; MCP is optional.</p>
+        <pre><code>python -m hidden_char_scan <span class="hcs-dd">--</span>json PATH...
+hidden-char-scan <span class="hcs-dd">--</span>git-staged
+hidden-char-scan <span class="hcs-dd">--</span>git-diff=origin/main...HEAD
+printf '%s' "$TEXT" | hidden-char-scan <span class="hcs-dd">--</span>json <span class="hcs-dd">--</span>stdin
+hidden-char-scan <span class="hcs-dd">--</span>sarif -o results.sarif .
+hidden-char-scan <span class="hcs-dd">--</span>write-baseline hcs-baseline.json .
+hidden-char-scan <span class="hcs-dd">--</span>baseline hcs-baseline.json .
+python -m hidden_char_scan.mcp</code></pre>
+        <p><code><span class="hcs-dd">--</span>git-staged</code> and <code><span class="hcs-dd">--</span>git-diff=REF</code> scan only the files git reports as changed. Write the equals form so a path is not mistaken for a ref. If git is missing, the directory is not a repository, or the ref is bad, the tool exits <code>2</code>; it never silently scans everything. <code><span class="hcs-dd">--</span>git-staged</code> reads the index, the content that would actually be committed, not later working-tree edits. Standard input is accepted as <code>-</code> or <code><span class="hcs-dd">--</span>stdin</code>, and is shown as <code>&lt;stdin&gt;</code>.</p>
+        <p>Each finding includes a sanitized snippet of the surrounding line. Hidden characters appear as <code>U+XXXX</code>, invalid bytes as <code>0xNN</code>, and the same marks in the line as <code>&lt;U+XXXX&gt;</code>. <code><span class="hcs-dd">--</span>no-context</code> leaves the snippet out.</p>
+        <p><code><span class="hcs-dd">--</span>write-baseline PATH</code> records current findings; <code><span class="hcs-dd">--</span>baseline PATH</code> then fails only on new ones. A baseline is for known, accepted findings, not a way to hide them. The fingerprint is path, line, column, detector, and code (<code>U+XXXX</code>, or <code>0xNN</code> for <code>ENCODING</code>).</p>
+        <p><code><span class="hcs-dd">--</span>sarif</code> writes a SARIF 2.1.0 report. A GitHub Actions example in <code>examples/github-actions/hidden-char-scan.yml</code> runs <code><span class="hcs-dd">--</span>fail-on medium <span class="hcs-dd">--</span>sarif</code>, uploads that report with <code>if: always()</code>, and includes an optional job that scans only the files a pull request changed, using <code><span class="hcs-dd">--</span>git-diff</code>. The example has not been run on GitHub from this tree. A pre-commit example is in <code>examples/pre-commit-config.yaml</code> (install the package first so the command is on <code>PATH</code>). <code>.pre-commit-hooks.yaml</code> lets you use the public repository as a <code>repo:</code> hook; there are no release tags yet, so pin <code>rev:</code> to a commit SHA.</p>
+        <p>For agents that speak the Model Context Protocol, <code>python -m hidden_char_scan.mcp</code> or the <code>hidden-char-scan-mcp</code> console script starts a standard-library stdio server with two read-only tools, <code>scan_paths</code> and <code>scan_text</code>. Example client configs in <code>examples/mcp/</code> use the placeholder <code>/ABSOLUTE/PATH/TO/VENV/bin/python</code>. The server has not been submitted to an MCP registry. It has been tried from this tree against the official MCP Python SDK over stdio, and against the MCP Inspector command-line client. Both listed only the two read-only tools, and <code>scan_text</code> did not return the input text.</p>
+      </section>
+
+      <section id="illustration">
+        <p class="section-kicker">Report shape</p>
+        <h2>What a finding looks like</h2>
+        <p class="illust-note"><strong style="font-family: var(--hcs-mono); font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--hcs-copper); display: block; margin-bottom: 0.35rem;">Illustration only</strong> This page does not run the scanner. The specimen above is a labeled artifact. The rows below are a static picture of what the real tool reports, with code points written as <span class="cp">U+XXXX</span>. The live demo is the Hugging Face Space, once it is published.</p>
+        <div class="tabs" role="tablist" aria-label="Sample report illustrations">
+          <button type="button" role="tab" id="tab-zwsp" aria-controls="panel-zwsp" aria-selected="true">Zero-width space</button>
+          <button type="button" role="tab" id="tab-lookalike" aria-controls="panel-lookalike" aria-selected="false">Lookalike letter</button>
+          <button type="button" role="tab" id="tab-utf8" aria-controls="panel-utf8" aria-selected="false">Invalid UTF-8 mix</button>
+          <button type="button" role="tab" id="tab-clean" aria-controls="panel-clean" aria-selected="false">Clean markdown</button>
+        </div>
+
+        <div class="panel is-active" role="tabpanel" id="panel-zwsp" aria-labelledby="tab-zwsp">
+          <div class="status"><span class="badge badge-fail">Fail</span> hidden_zwsp.md · 1 high · fail-on medium</div>
+          <div class="table-wrap">
+            <table class="findings">
+              <thead>
+                <tr><th>Severity</th><th>Detector</th><th>Line</th><th>Col</th><th>Code point</th><th>Name</th><th>Why</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span class="sev sev-high">high</span></td>
+                  <td class="det">INVISIBLE</td>
+                  <td class="num">3</td>
+                  <td class="num">25</td>
+                  <td class="cp">U+200B</td>
+                  <td>ZERO WIDTH SPACE</td>
+                  <td class="why">Invisible or format character. It does not display in most editors and can change tokenization.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel" role="tabpanel" id="panel-lookalike" aria-labelledby="tab-lookalike" hidden>
+          <div class="status"><span class="badge badge-fail">Fail</span> confusable_ident.py · 2 medium · fail-on medium</div>
+          <div class="table-wrap">
+            <table class="findings">
+              <thead>
+                <tr><th>Severity</th><th>Detector</th><th>Line</th><th>Col</th><th>Code point</th><th>Name</th><th>Why</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span class="sev sev-medium">medium</span></td>
+                  <td class="det">CONFUSABLE</td>
+                  <td class="num">2</td>
+                  <td class="num">6</td>
+                  <td class="cp">U+0430</td>
+                  <td>CYRILLIC SMALL LETTER A</td>
+                  <td class="why">Cyrillic letter that looks like Latin 'a' in many fonts, inside the token 'p&lt;U+0430&gt;ssword'.</td>
+                </tr>
+                <tr>
+                  <td><span class="sev sev-medium">medium</span></td>
+                  <td class="det">CONFUSABLE</td>
+                  <td class="num">3</td>
+                  <td class="num">13</td>
+                  <td class="cp">U+0430</td>
+                  <td>CYRILLIC SMALL LETTER A</td>
+                  <td class="why">Cyrillic letter that looks like Latin 'a' in many fonts, inside the token 'p&lt;U+0430&gt;ssword'.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel" role="tabpanel" id="panel-utf8" aria-labelledby="tab-utf8" hidden>
+          <div class="status"><span class="badge badge-fail">Fail</span> mixed_invalid_utf8.txt · 1 high, 1 medium · fail-on medium</div>
+          <div class="table-wrap">
+            <table class="findings">
+              <thead>
+                <tr><th>Severity</th><th>Detector</th><th>Line</th><th>Col</th><th>Code point</th><th>Name</th><th>Why</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span class="sev sev-medium">medium</span></td>
+                  <td class="det">ENCODING</td>
+                  <td class="num">1</td>
+                  <td class="num">10</td>
+                  <td class="cp">0xFF</td>
+                  <td>INVALID UTF-8 BYTE 0xFF</td>
+                  <td class="why">Byte 0xFF is not valid UTF-8 here. The file is not clean UTF-8; the text around it was still scanned.</td>
+                </tr>
+                <tr>
+                  <td><span class="sev sev-high">high</span></td>
+                  <td class="det">INVISIBLE</td>
+                  <td class="num">1</td>
+                  <td class="num">26</td>
+                  <td class="cp">U+200B</td>
+                  <td>ZERO WIDTH SPACE</td>
+                  <td class="why">Invisible or format character. It does not display in most editors and can change tokenization.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel" role="tabpanel" id="panel-clean" aria-labelledby="tab-clean" hidden>
+          <div class="status"><span class="badge">OK</span> clean.md · 0 findings · fail-on medium</div>
+          <p class="muted">No findings at this threshold. The file is ordinary markdown, and the default run passes.</p>
+        </div>
+      </section>
+
+      <section id="demo">
+        <p class="section-kicker">Live demo</p>
+        <h2>Try it on Hugging Face</h2>
+        <div class="placeholder">
+          <strong>Not published yet</strong>
+          <p>A free CPU Gradio Space will run this same scanner on prepared sample files, pasted text, or a small upload. That Space does not exist yet. The address below is a planned name only, not a working link.</p>
+          <p class="planned">Planned Space: mackenzietechdocs/hidden-char-scan<br>on Hugging Face Spaces, cpu-basic (no GPU).</p>
+          <p>When it is published, this section will be updated with the live URL. Until then, run the tool from a local checkout. The same command works for an agent, a hook, or CI.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p><span class="hcs-mark" aria-hidden="true">h</span> Mackenzie O&rsquo;Brien, Mac Labs AI. MIT License.</p>
+      <p>Source code: <a href="https://github.com/Mac-Labs-AI/hidden-char-scan">github.com/Mac-Labs-AI/hidden-char-scan</a></p>
+    </footer>
+  </div>
+
+  <script>
+    /* Illustration only. This script switches pre-written sample reports.
+       It does not scan text and does not detect Unicode characters. */
+    (function () {
+      var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+      function show(id) {
+        tabs.forEach(function (tab) {
+          var selected = tab.id === id;
+          tab.setAttribute("aria-selected", selected ? "true" : "false");
+          var panel = document.getElementById(tab.getAttribute("aria-controls"));
+          if (!panel) return;
+          panel.classList.toggle("is-active", selected);
+          if (selected) panel.removeAttribute("hidden");
+          else panel.setAttribute("hidden", "");
+        });
+      }
+      tabs.forEach(function (tab) {
+        tab.addEventListener("click", function () { show(tab.id); });
+      });
+    })();
+  </script>
+</body>
+</html>

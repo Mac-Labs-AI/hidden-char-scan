@@ -1,0 +1,9 @@
+# Extra files for the source distribution (the wheel is just the library).
+# The Hugging Face Space and the GitHub Pages site are published separately
+# and are not included here.
+include LICENSE README.md pyproject.toml AGENTS.md
+include hidden-char-scan.example.toml .pre-commit-hooks.yaml
+graft examples
+graft skills
+graft tests
+global-exclude __pycache__ *.py[cod] .pytest_cache

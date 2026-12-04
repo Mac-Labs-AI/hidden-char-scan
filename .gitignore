@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+*.egg
+
+# Local-only. Not part of the published project.
+space/preview/
+docs/PUBLISH.md
+space/PUBLISH.md
+space/verify_examples.py
+*.sarif
+hcs-baseline.json

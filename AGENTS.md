@@ -1,0 +1,16 @@
+# Agent notes
+
+The portable skill for running this tool is
+[skills/hidden-char-scan/SKILL.md](skills/hidden-char-scan/SKILL.md). It is the
+single source of truth for how an agent installs and runs the scanner, reads the
+`--json` report, and interprets exit codes. Read it instead of guessing.
+
+Quick start (Python 3.11+, standard library only):
+
+```bash
+python -m hidden_char_scan --json PATH [PATH ...]
+```
+
+Exit 0 is clean, 1 is a finding at the `--fail-on` level, 2 is an error
+(not fully scanned). The tool only detects; it never edits files, and it must not
+be used to create or insert hidden characters.

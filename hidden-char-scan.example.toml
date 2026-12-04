@@ -1,0 +1,40 @@
+# Example configuration for hidden-char-scan.
+# Save as hidden-char-scan.toml (or .hidden-char-scan.toml) in your project.
+# It is found from the current directory or any parent, stopping at a
+# directory that contains .git. Or pass --config path/to/this/file.
+
+# Exit nonzero when a finding at this severity or higher is present.
+# One of: high, medium, info, never
+fail_on = "medium"
+
+# Raise some low-severity findings and, unless fail_on is set, fail on info.
+strict = false
+
+# Skip VCS and tool-cache directories (.git, .hg, node_modules, __pycache__, ...)
+skip_vcs = true
+
+# If true, scan any valid UTF-8 text file, not only known extensions.
+all_text = false
+
+# Skip files larger than this many bytes (default 33554432, i.e. 32 MiB;
+# 0 means no limit). A skipped file is listed in the report. A file named on
+# the command line that is over the limit is an error.
+# max_bytes = 33554432
+
+# Code points to ignore everywhere (U+00A0 is a no-break space).
+# allow_codepoints = ["U+00A0"]
+
+# Glob patterns relative to the current working directory.
+# allow_paths = ["vendor/**", "third_party/**"]
+
+# Baseline of known, accepted findings (a JSON file made with --write-baseline).
+# Findings listed in it are not reported, so only new ones fail. It is for
+# findings someone has already reviewed, not for hiding them. The path is
+# relative to the directory you run from; --baseline overrides it.
+# baseline = "hidden-char-scan-baseline.json"
+
+# These are command-line options, not config keys:
+#   --git-staged / --git-diff[=REF]   scan only changed files
+#   --stdin or "-"                    scan standard input (shown as <stdin>)
+#   --sarif [-o PATH]                 SARIF 2.1.0 report
+#   --no-context                      omit the sanitized line snippet
