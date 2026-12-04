@@ -34,6 +34,7 @@ on a GitHub URL. The project icon is `brand/logo-icon.svg`.
 
 - Source code: https://github.com/Mac-Labs-AI/hidden-char-scan
 - Project page: https://mac-labs-ai.github.io/hidden-char-scan/
+- openSUSE Hack Week 26: https://hackweek.opensuse.org/26/projects/hidden-char-scan
 
 Author: Mackenzie O'Brien, Mac Labs AI.
 

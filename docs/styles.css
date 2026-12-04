@@ -177,6 +177,13 @@ h1.hcs-title::after {
   padding: 0.22rem 0.65rem;
 }
 
+.hcs-credit {
+  margin: 1.05rem 0 0;
+  max-width: 36rem;
+  font-size: 0.92rem;
+  color: var(--hcs-cream-mute);
+}
+
 /* --- Code-point specimen (illustration; never the raw character) --- */
 
 .hcs-specimen {
@@ -669,6 +676,18 @@ footer p { margin: 0.25rem 0; }
   display: flex;
   align-items: flex-start;
   gap: 0.6rem;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.25rem;
+  row-gap: 0.2rem;
+  max-width: none;
+}
+
+.footer-links span {
+  display: inline-block;
 }
 
 .hcs-logo-sm {

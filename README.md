@@ -6,7 +6,8 @@
 
 **Try it:** [live demo on Hugging Face Spaces](https://huggingface.co/spaces/mackenzietechdocs/hidden-char-scan)
 (free CPU, sample files or your own text). Project page:
-[mac-labs-ai.github.io/hidden-char-scan](https://mac-labs-ai.github.io/hidden-char-scan/)
+[mac-labs-ai.github.io/hidden-char-scan](https://mac-labs-ai.github.io/hidden-char-scan/).
+Built for [openSUSE Hack Week 26](https://hackweek.opensuse.org/26/projects/hidden-char-scan).
 
 A Python command-line tool that scans text files for Unicode characters
 that are easy for a person to miss: invisible or format characters,
@@ -412,7 +413,7 @@ report. This holds for the text, JSON, and SARIF reports and for the MCP tools.
 A planned empirical study of how often these characters appear in openSUSE
 package text, public MCP metadata, and human- versus model-written files is
 described in [study/proposal.md](study/proposal.md). The study has not been
-run. The proposal is a design to be built out after openSUSE Hack Week 26.
+run. The proposal is a design to be built out after [openSUSE Hack Week 26](https://hackweek.opensuse.org/26/projects/hidden-char-scan).
 
 ## License
 

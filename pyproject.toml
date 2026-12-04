@@ -45,9 +45,11 @@ hidden-char-scan = "hidden_char_scan.cli:main"
 hidden-char-scan-mcp = "hidden_char_scan.mcp:main"
 
 [project.urls]
-Homepage = "https://github.com/Mac-Labs-AI/hidden-char-scan"
+Homepage = "https://mac-labs-ai.github.io/hidden-char-scan/"
 Repository = "https://github.com/Mac-Labs-AI/hidden-char-scan"
 Issues = "https://github.com/Mac-Labs-AI/hidden-char-scan/issues"
+Project = "https://mac-labs-ai.github.io/hidden-char-scan/"
+"Hack Week 26" = "https://hackweek.opensuse.org/26/projects/hidden-char-scan"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -166,7 +166,7 @@ Dataset and registry use will follow the licenses and terms that apply at downlo
 
 ## Deliverables and sequence of work
 
-Hack Week 26 ends on Friday, 4 December 2026, and the study starts after that date. This proposal does not set a completion deadline.
+Hack Week 26 ends on Friday, 4 December 2026, and the study starts after that date. The scanner built during that week is documented at https://hackweek.opensuse.org/26/projects/hidden-char-scan. This proposal does not set a completion deadline.
 
 Deliverables, once the study is carried out, would be:
 

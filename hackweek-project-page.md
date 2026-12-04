@@ -10,7 +10,7 @@ Suggested tags: `python`, `unicode`, `security`, `ai`, `mcp`, `quality`
 
 Theme: Hack Week 26, "Hack to the Future"
 
-Register this on https://hackweek.opensuse.org/26 (Start a Project). Paste the sections below into the site template. The public source repository is https://github.com/Mac-Labs-AI/hidden-char-scan.
+The project is registered at https://hackweek.opensuse.org/26/projects/hidden-char-scan. The sections below are the writeup prepared for that page. The public source repository is https://github.com/Mac-Labs-AI/hidden-char-scan.
 
 ---
 
@@ -24,7 +24,7 @@ The tool recurses directories, skips binaries and (by default) VCS or cache dire
 
 For people and automation that run it, the repository includes a GitHub Actions example, a pre-commit hook, and an optional MCP server (read-only `scan_paths` and `scan_text` tools) plus a portable agent skill, so an AI agent can run the same detector from a shell or over MCP. The MCP server is part of this project; it is not listed in any registry.
 
-The project site is at https://mac-labs-ai.github.io/hidden-char-scan/ , and a live demo runs on a free CPU Hugging Face Space at https://huggingface.co/spaces/mackenzietechdocs/hidden-char-scan : choose a prepared sample or paste text, and findings come back as `U+XXXX` code points. The demo only reports what is already in the input. This project is a practical quality check for files that both humans and agents read. It is a good fit for packaging, documentation, systemd units, and MCP tool descriptions in the openSUSE and SUSE world.
+The Hack Week project page is at https://hackweek.opensuse.org/26/projects/hidden-char-scan. The project site is at https://mac-labs-ai.github.io/hidden-char-scan/ , and a live demo runs on a free CPU Hugging Face Space at https://huggingface.co/spaces/mackenzietechdocs/hidden-char-scan : choose a prepared sample or paste text, and findings come back as `U+XXXX` code points. The demo only reports what is already in the input. This project is a practical quality check for files that both humans and agents read. It is a good fit for packaging, documentation, systemd units, and MCP tool descriptions in the openSUSE and SUSE world.
 
 ## Goals for this Hack Week
 
@@ -42,6 +42,7 @@ The project site is at https://mac-labs-ai.github.io/hidden-char-scan/ , and a l
 
 ### Created materials
 
+- openSUSE Hack Week 26 project page: https://hackweek.opensuse.org/26/projects/hidden-char-scan
 - Project site (GitHub Pages): https://mac-labs-ai.github.io/hidden-char-scan/
 - Live demo (Hugging Face Space, free CPU): https://huggingface.co/spaces/mackenzietechdocs/hidden-char-scan
 - Source repository: https://github.com/Mac-Labs-AI/hidden-char-scan

@@ -186,7 +186,7 @@ HEADER_HTML = f"""
 
 FOOTER_HTML = f"""
 <div id="hcs-footer-copy">
-  <p class="hcs-footer-sig">{LOGO_FOOTER}<span>Mackenzie O&#8217;Brien, Mac Labs AI. MIT License. The scanner never emits raw bidirectional, invisible, or confusable characters in its findings. Source code: <a href="https://github.com/Mac-Labs-AI/hidden-char-scan">github.com/Mac-Labs-AI/hidden-char-scan</a>.</span></p>
+  <p class="hcs-footer-sig">{LOGO_FOOTER}<span>Mackenzie O&#8217;Brien, Mac Labs AI. MIT License. The scanner never emits raw bidirectional, invisible, or confusable characters in its findings. Source code: <a href="https://github.com/Mac-Labs-AI/hidden-char-scan">github.com/Mac-Labs-AI/hidden-char-scan</a>. Project page: <a href="https://mac-labs-ai.github.io/hidden-char-scan/">mac-labs-ai.github.io/hidden-char-scan</a>. Hack Week 26: <a href="https://hackweek.opensuse.org/26/projects/hidden-char-scan">hackweek.opensuse.org/26/projects/hidden-char-scan</a>.</span></p>
 </div>
 """
 

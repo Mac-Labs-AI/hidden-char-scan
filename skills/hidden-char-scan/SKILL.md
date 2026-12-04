@@ -183,3 +183,10 @@ plus `fail_on`, `strict`, `allow_codepoints`, `include_context`, `config`,
 `scan_text` never returns the text it was given. By default the server loads a
 config file from its working directory the same way the CLI does; pass
 `ignore_config` to skip that. See the project README for client configuration.
+
+## Project
+
+Project page: https://mac-labs-ai.github.io/hidden-char-scan/ .
+Live demo: https://huggingface.co/spaces/mackenzietechdocs/hidden-char-scan .
+Source: https://github.com/Mac-Labs-AI/hidden-char-scan .
+openSUSE Hack Week 26: https://hackweek.opensuse.org/26/projects/hidden-char-scan .
