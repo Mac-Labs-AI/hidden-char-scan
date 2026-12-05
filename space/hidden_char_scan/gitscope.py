@@ -11,6 +11,7 @@ status 2. It never falls back to scanning everything.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -319,3 +320,118 @@ def within_entries(entries: list[IndexEntry], scopes: list[Path]) -> list[IndexE
         return entries
     allowed = set(within([e.path for e in entries], scopes))
     return [e for e in entries if e.path in allowed]
+
+
+# --- Added lines (--added-lines-only) --------------------------------------
+
+_HUNK = re.compile(rb"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+_LONE_CR = re.compile(rb"\r(?!\n)")
+
+WHOLE_NEW_FILE = "new file in the diff, so every line is new"
+WHOLE_BINARY = "git shows it as a binary change, so lines cannot be matched"
+WHOLE_NO_HUNKS = "the diff has no changed lines (for example only a mode change)"
+WHOLE_LONE_CR = (
+    "contains a carriage return without a line feed, so git line numbers may "
+    "not match the report"
+)
+WHOLE_UNREADABLE = "could not be diffed line by line"
+
+
+def _worktree_base(ref: str, root: Path) -> str:
+    """The revision to compare the working tree against for ``--git-diff=REF``.
+
+    ``A..B`` compares against ``A`` and ``A...B`` against the merge base of
+    ``A`` and ``B``. The working tree (the content that is scanned) is always
+    the new side, so line numbers match the report. Lines changed after ``B``
+    in the working tree count as added, which can only add findings.
+    """
+
+    if "..." in ref:
+        left, right = ref.split("...", 1)
+        out = _run(["merge-base", left or "HEAD", right or "HEAD"], root)
+        return os.fsdecode(out).strip()
+    if ".." in ref:
+        return ref.split("..", 1)[0] or "HEAD"
+    return ref
+
+
+def _parse_added(out: bytes) -> set[int] | str:
+    added: set[int] = set()
+    headers = 0
+    hunks = 0
+    for line in out.split(b"\n"):
+        if line.startswith(b"diff --git "):
+            headers += 1
+            continue
+        if line.startswith(b"new file mode"):
+            return WHOLE_NEW_FILE
+        if line.startswith((b"Binary files ", b"GIT binary patch")):
+            return WHOLE_BINARY
+        match = _HUNK.match(line)
+        if match is None:
+            continue
+        hunks += 1
+        start = int(match.group(1))
+        count = 1 if match.group(2) is None else int(match.group(2))
+        added.update(range(start, start + count))
+    if headers != 1:
+        return WHOLE_UNREADABLE if headers else WHOLE_NO_HUNKS
+    if not hunks:
+        return WHOLE_NO_HUNKS
+    return added
+
+
+def added_lines(
+    root: Path,
+    paths: list[Path],
+    *,
+    staged: bool,
+    ref: str | None = None,
+    contents: dict[Path, bytes] | None = None,
+) -> dict[Path, set[int] | str]:
+    """Map each path to the line numbers the diff adds or changes.
+
+    The value is a set of 1-based line numbers in the scanned content (the
+    index blob for ``staged``, else the working-tree file), from
+    ``git diff --unified=0`` hunks. Instead of a set, the value is a reason
+    string when the whole file must be reported: a new file, a binary
+    change, no hunks, a git failure, or line endings git and the scanner
+    count differently. Renames are not followed (``--no-renames``), so a
+    renamed file is a new file and is reported whole.
+    """
+
+    base = None if staged else _worktree_base(ref or "HEAD", root)
+    common = [
+        "diff",
+        "--unified=0",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-renames",
+    ]
+    lines: dict[Path, set[int] | str] = {}
+    for path in paths:
+        try:
+            rel = path.relative_to(root).as_posix()
+        except ValueError:
+            lines[path] = WHOLE_UNREADABLE
+            continue
+        spec = f":(literal){rel}"
+        args = [*common, "--cached", "--", spec] if staged else [*common, base, "--", spec]
+        try:
+            out = _run(args, root)
+        except GitScopeError:
+            lines[path] = WHOLE_UNREADABLE
+            continue
+        value = _parse_added(out)
+        if not isinstance(value, str):
+            data = (contents or {}).get(path)
+            if data is None:
+                try:
+                    data = path.read_bytes()
+                except OSError:
+                    data = b""
+            if _LONE_CR.search(data):
+                value = WHOLE_LONE_CR
+        lines[path] = value
+    return lines

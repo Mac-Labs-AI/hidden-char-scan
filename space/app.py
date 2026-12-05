@@ -147,10 +147,10 @@ HEADER_HTML = f"""
         <li>MIT License</li>
         <li>Python 3.11+</li>
         <li>Standard library</li>
-        <li>15 detectors</li>
+        <li>16 detectors</li>
         <li>Detector only</li>
       </ul>
-      <p class="hcs-note">This demo only reports characters already in the input. It does not rewrite files, and it is not a general security auditor. A command-line tool, a portable agent skill, and an optional MCP server ship in the package; this page is only the demo.</p>
+      <p class="hcs-note">This demo only reports characters already in the input. It does not rewrite files, and it is not a general security auditor. Sixteen detectors include ESCAPED, which reports <code>\\uXXXX</code> escapes for hidden or control characters already present in JSON, TOML, or YAML. A command-line tool, a portable agent skill, and an optional MCP server ship in the package (<code>pip install hidden-char-scan==0.1.1</code>, Python 3.11+); this page is only the demo.</p>
     </div>
     <aside class="hcs-specimen" aria-label="Anatomy of a finding">
       <p class="hcs-specimen-kicker">Anatomy of a finding</p>
@@ -321,10 +321,11 @@ def _build_css() -> str:
     return CSS + "\n" + EXTRA_RADIO_CSS + "\n" + (ROOT / "polish.css").read_text(encoding="utf-8")
 
 
-def _results_and_preview(result, state: SourceState) -> tuple[str, str, dict[str, Any], str]:
+def _results_and_preview(result, state: SourceState) -> tuple[str, str, dict[str, Any], str, str]:
     preview = result.preview if result.preview else (state.preview or "")
     selected = state.sample_id if state.kind == "fixture" else None
-    return preview, render_results_html(result), state.to_dict(), render_sample_cards_html(selected)
+    filename = state.filename or "pasted.txt"
+    return preview, render_results_html(result), state.to_dict(), render_sample_cards_html(selected), filename
 
 
 def on_sample(
@@ -347,9 +348,14 @@ def on_scan(
     upload: Any,
     strict: bool,
     fail_on: str,
+    filename: str | None,
     state: dict[str, Any] | None,
 ):
-    result, new_state = run_scan(text, upload, bool(strict), fail_on, state)
+    current = SourceState.from_dict(state) if isinstance(state, dict) else (state or SourceState())
+    name = (filename or "").strip()
+    if name:
+        current.filename = name
+    result, new_state = run_scan(text, upload, bool(strict), fail_on, current)
     return _results_and_preview(result, new_state)
 
 
@@ -379,7 +385,7 @@ def build_app() -> gr.Blocks:
                 (
                     '<div class="hcs-text-kicker">'
                     '<p class="hcs-text-label">Text to scan</p>'
-                    '<p class="hcs-text-help">Choose a sample or paste text. Hidden characters in samples are shown as &lt;U+XXXX&gt; markers so the page stays readable.</p>'
+                    '<p class="hcs-text-help">Choose a sample or paste text. Hidden characters in samples are shown as &lt;U+XXXX&gt; markers so the page stays readable. To demo ESCAPED, use the JSON Unicode escape sample, or paste text and set the filename to a .json, .toml, or .yaml name.</p>'
                     '</div>'
                 ),
                 elem_id="hcs-text-kicker",
@@ -438,10 +444,19 @@ def build_app() -> gr.Blocks:
                         show_label=True,
                         elem_id="hcs-fail-on",
                     )
+                with gr.Column(scale=1, min_width=180, elem_id="hcs-filename-col"):
+                    filename = gr.Textbox(
+                        label="Filename",
+                        value="pasted.txt",
+                        placeholder="config.json",
+                        container=True,
+                        show_label=True,
+                        elem_id="hcs-filename",
+                    )
                 with gr.Column(scale=0, min_width=140, elem_id="hcs-scan-col"):
                     scan_btn = gr.Button("Scan", variant="primary", elem_id="hcs-scan-btn")
             gr.HTML(
-                '<p class="hcs-options-note">Strict mode matches the command-line --strict flag. Fail on defaults to medium, same as the CLI. Info-only findings still appear below.</p>',
+                '<p class="hcs-options-note">Strict mode matches the command-line --strict flag. Fail on defaults to medium, same as the CLI. Info-only findings still appear below. Filename is used when you paste text; samples and uploads use their own names. A .json, .toml, or .yaml name includes the ESCAPED detector.</p>',
                 elem_id="hcs-options-note",
             )
 
@@ -450,7 +465,7 @@ def build_app() -> gr.Blocks:
 
         gr.HTML(FOOTER_HTML, elem_id="hcs-footer")
 
-        outputs = [text, results, state, cards]
+        outputs = [text, results, state, cards, filename]
 
         def _on_pick(sample_id: str, strict_value: bool, fail_on_value: str, state_value: dict[str, Any] | None):
             return on_sample(sample_id, strict_value, fail_on_value, state_value)
@@ -462,8 +477,8 @@ def build_app() -> gr.Blocks:
                 outputs=outputs,
                 show_progress="hidden",
             )
-        scan_btn.click(on_scan, inputs=[text, upload, strict, fail_on, state], outputs=outputs)
-        upload.upload(on_scan, inputs=[text, upload, strict, fail_on, state], outputs=outputs)
+        scan_btn.click(on_scan, inputs=[text, upload, strict, fail_on, filename, state], outputs=outputs)
+        upload.upload(on_scan, inputs=[text, upload, strict, fail_on, filename, state], outputs=outputs)
         demo.load(
             fn=None,
             js="""

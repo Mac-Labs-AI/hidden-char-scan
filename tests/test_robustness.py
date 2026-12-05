@@ -194,9 +194,18 @@ def test_formats_are_ascii_safe_for_dirty_fixtures(fixtures_dir: Path) -> None:
     json_report = format_json(result, fail_on="medium")
     _assert_clean_text(text_report)
     _assert_clean_text(json_report)
-    # ensure_ascii would turn a raw character into a \uXXXX escape.
-    assert "\\u" not in json_report
-    for item in json.loads(json_report)["findings"]:
+    # ensure_ascii would turn a raw character into a \uXXXX escape. ESCAPED
+    # findings are the exception: they record the escape sequence already
+    # written as ASCII in a JSON, TOML, or YAML file.
+    data = json.loads(json_report)
+    cleaned = json_report
+    for item in data["findings"]:
+        esc = item.get("escape")
+        if item.get("code") == "ESCAPED" and esc:
+            cleaned = cleaned.replace(json.dumps(esc)[1:-1], "")
+            cleaned = cleaned.replace(esc, "")
+    assert "\\u" not in cleaned
+    for item in data["findings"]:
         assert item["why"].isascii() and item["why"].isprintable()
         assert item["name"].isascii() and item["name"].isprintable()
 

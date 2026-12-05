@@ -6,6 +6,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from hidden_char_scan.detect import safe_ascii
+
 try:
     import tomllib
 except ModuleNotFoundError:  # pragma: no cover - Python 3.11+ is required
@@ -33,6 +35,8 @@ class ScanConfig:
     baseline: str | None = None
     # True if the user (or a config file) set fail_on explicitly.
     fail_on_explicit: bool = False
+    # Treat a run that scanned no files as an error (exit 2).
+    require_scan: bool = False
 
     def effective_fail_on(self) -> str:
         if self.fail_on_explicit:
@@ -53,12 +57,12 @@ def parse_codepoint(value: str) -> int:
         try:
             return int(raw, 16)
         except ValueError as exc:
-            raise ConfigError(f"invalid code point: {value}") from exc
+            raise ConfigError(f"invalid code point: {safe_ascii(value)}") from exc
     if raw.lower().startswith("0x"):
         try:
             return int(raw, 16)
         except ValueError as exc:
-            raise ConfigError(f"invalid code point: {value}") from exc
+            raise ConfigError(f"invalid code point: {safe_ascii(value)}") from exc
     if re.fullmatch(r"[0-9A-Fa-f]{4,6}", raw) and not raw.isdigit():
         return int(raw, 16)
     if raw.isdigit():
@@ -66,7 +70,7 @@ def parse_codepoint(value: str) -> int:
     # Accept bare hex such as 200B
     if re.fullmatch(r"[0-9A-Fa-f]+", raw):
         return int(raw, 16)
-    raise ConfigError(f"invalid code point: {value}")
+    raise ConfigError(f"invalid code point: {safe_ascii(value)}")
 
 
 def _check_max_bytes(value: object) -> int:
@@ -88,14 +92,22 @@ def _as_list(value: object, what: str) -> list[str]:
 def load_toml_file(path: Path) -> ScanConfig:
     if tomllib is None:  # pragma: no cover
         raise ConfigError("tomllib is required to read a config file")
+    shown = safe_ascii(str(path))
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except OSError as exc:
-        raise ConfigError(f"cannot read config file {path}: {exc}") from exc
+        raise ConfigError(
+            f"cannot read config file {shown}: {safe_ascii(exc.strerror or type(exc).__name__)}"
+        ) from exc
+    except UnicodeDecodeError as exc:
+        raise ConfigError(
+            f"config file {shown} is not valid UTF-8 (byte 0x{exc.object[exc.start]:02X} "
+            f"at offset {exc.start})"
+        ) from exc
     except tomllib.TOMLDecodeError as exc:
-        raise ConfigError(f"invalid TOML in {path}: {exc}") from exc
+        raise ConfigError(f"invalid TOML in {shown}: {safe_ascii(str(exc))}") from exc
     if not isinstance(data, dict):
-        raise ConfigError(f"invalid config file {path}")
+        raise ConfigError(f"invalid config file {shown}")
 
     cfg = ScanConfig()
     if "fail_on" in data:
@@ -118,6 +130,10 @@ def load_toml_file(path: Path) -> ScanConfig:
         if not isinstance(data["all_text"], bool):
             raise ConfigError("all_text must be a boolean")
         cfg.all_text = data["all_text"]
+    if "require_scan" in data:
+        if not isinstance(data["require_scan"], bool):
+            raise ConfigError("require_scan must be a boolean")
+        cfg.require_scan = data["require_scan"]
 
     if "max_bytes" in data:
         cfg.max_bytes = _check_max_bytes(data["max_bytes"])
@@ -169,6 +185,7 @@ def merge_config(
     max_bytes: int | None = None,
     allow_codepoints: list[str] | None = None,
     allow_paths: list[str] | None = None,
+    require_scan: bool | None = None,
 ) -> ScanConfig:
     cfg = ScanConfig() if base is None else ScanConfig(
         fail_on=base.fail_on,
@@ -180,6 +197,7 @@ def merge_config(
         allow_paths=list(base.allow_paths),
         baseline=base.baseline,
         fail_on_explicit=base.fail_on_explicit,
+        require_scan=base.require_scan,
     )
     if fail_on is not None:
         if fail_on not in FAIL_ON_LEVELS:
@@ -201,4 +219,6 @@ def merge_config(
             cfg.allow_codepoints.add(parse_codepoint(item))
     if allow_paths:
         cfg.allow_paths.extend(allow_paths)
+    if require_scan is not None:
+        cfg.require_scan = require_scan
     return cfg

@@ -22,8 +22,10 @@ from hidden_char_scan.baseline import (
     write_baseline,
 )
 from hidden_char_scan.catalog import DETECTORS
+from hidden_char_scan.detect import safe_ascii
 from hidden_char_scan.gitscope import (
     GitScopeError,
+    added_lines,
     diff_files,
     staged_index,
     within,
@@ -33,10 +35,14 @@ from hidden_char_scan.report import exit_status, format_json, format_text
 from hidden_char_scan.sarif import format_sarif
 from hidden_char_scan.scan import (
     ScanResult,
+    display_path,
+    enforce_require_scan,
+    limit_to_added_lines,
     scan_bytes,
     scan_index_entries,
     scan_named_files,
     scan_paths,
+    NOTHING_SCANNED_REASON,
 )
 
 DETECTOR_HELP = "Detector codes\n" + "\n".join(
@@ -49,18 +55,53 @@ Examples
   hidden-char-scan --json src/               machine-readable report (agents)
   hidden-char-scan --git-staged              only files staged for commit
   hidden-char-scan --git-diff=origin/main    only files changed against a ref
+  hidden-char-scan --git-diff=origin/main --added-lines-only
+                                             only lines that ref's diff adds
+  hidden-char-scan --require-scan .          exit 2 if no file was scanned (CI)
   some-command | hidden-char-scan --stdin    scan standard input (shown as <stdin>)
   hidden-char-scan --sarif -o results.sarif  SARIF 2.1.0 for code scanning
   hidden-char-scan --write-baseline hcs-baseline.json .
   hidden-char-scan --baseline hcs-baseline.json .
 
 Exit status: 0 no finding at --fail-on, 1 finding at --fail-on or higher,
-2 error (usage, git, unreadable input, bad baseline).
+2 error (usage, git, unreadable input, bad baseline, or nothing scanned
+with --require-scan).
 """
 
 
+class _SafeArgumentParser(argparse.ArgumentParser):
+    """An argument parser whose messages never echo raw non-ASCII characters.
+
+    Option values and unknown arguments come from the user and can contain
+    the very characters this tool reports, so usage errors are written with
+    the same ``<U+XXXX>`` markers as the reports.
+    """
+
+    def _print_message(self, message: str, file=None) -> None:  # type: ignore[override]
+        if message:
+            # Help text and usage are ASCII already; this only changes echoed values.
+            super()._print_message(safe_ascii_lines(message), file)
+
+    def exit(self, status: int = 0, message: str | None = None):  # type: ignore[override]
+        if message:
+            message = safe_ascii_lines(message)
+        super().exit(status, message)
+
+
+def safe_ascii_lines(text: str) -> str:
+    """``safe_ascii`` for multi-line text, keeping newlines and tabs."""
+
+    return "\n".join(
+        safe_ascii(line.replace("\t", "    ")) for line in text.split("\n")
+    )
+
+
+def _err(message: object) -> None:
+    sys.stderr.write(f"hidden-char-scan: {safe_ascii(str(message))}\n")
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+    parser = _SafeArgumentParser(
         prog="hidden-char-scan",
         description=(
             "Scan text files for hidden, bidirectional, or confusable Unicode "
@@ -150,6 +191,17 @@ def build_parser() -> argparse.ArgumentParser:
             "is not a repository, or REF does not exist."
         ),
     )
+    scope.add_argument(
+        "--added-lines-only",
+        action="store_true",
+        dest="added_lines_only",
+        help=(
+            "With --git-staged or --git-diff, report only findings on lines the "
+            "diff adds or changes (from git diff --unified=0). New, renamed, and "
+            "binary files, and files git cannot diff line by line, are reported "
+            "whole and listed in the summary."
+        ),
+    )
     baseline = parser.add_argument_group(
         "baseline (known, accepted findings; not a way to hide new ones)"
     )
@@ -181,6 +233,17 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "Exit with status 1 when a finding at this severity or higher is "
             "present (default: medium; info when --strict is set)."
+        ),
+    )
+    parser.add_argument(
+        "--require-scan",
+        action="store_true",
+        default=None,
+        dest="require_scan",
+        help=(
+            "Exit 2 with an error if no file was scanned (for example a wrong "
+            "path or an allow-path that matches everything). Without it, such a "
+            "run is OK with a note. Recommended in CI. Config key: require_scan."
         ),
     )
     parser.add_argument(
@@ -272,9 +335,7 @@ def _emit(text: str, output: Path | None) -> bool:
     try:
         output.write_text(text, encoding="utf-8")
     except OSError as exc:
-        sys.stderr.write(
-            f"hidden-char-scan: cannot write {output}: {exc.strerror or exc}\n"
-        )
+        _err(f"cannot write {output}: {exc.strerror or exc}")
         return False
     return True
 
@@ -301,6 +362,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--baseline and --write-baseline cannot be used together")
     if args.stdin_filename and not use_stdin:
         parser.error("--stdin-filename needs --stdin (or a - path)")
+    if args.added_lines_only and not use_git:
+        parser.error("--added-lines-only needs --git-staged or --git-diff")
+    if args.added_lines_only and args.write_baseline is not None:
+        parser.error(
+            "--write-baseline cannot be combined with --added-lines-only "
+            "(a baseline should list every current finding)"
+        )
 
     try:
         if args.config is not None:
@@ -317,9 +385,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             max_bytes=args.max_bytes,
             allow_codepoints=args.allow,
             allow_paths=args.allow_path,
+            require_scan=True if args.require_scan else None,
         )
     except ConfigError as exc:
-        sys.stderr.write(f"hidden-char-scan: {exc}\n")
+        _err(exc)
         return 2
 
     baseline = None
@@ -330,7 +399,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         try:
             baseline = load_baseline(baseline_path)
         except BaselineError as exc:
-            sys.stderr.write(f"hidden-char-scan: {exc}\n")
+            _err(exc)
             return 2
 
     context = not args.no_context
@@ -342,7 +411,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             else:
                 root, files = diff_files(Path.cwd(), args.git_diff)
         except GitScopeError as exc:
-            sys.stderr.write(f"hidden-char-scan: {exc}\n")
+            _err(exc)
             return 2
         if args.git_staged:
             entries = within_entries(entries, named)
@@ -367,11 +436,36 @@ def main(argv: Sequence[str] | None = None) -> int:
                 result=result,
             )
 
+    if use_git and args.added_lines_only:
+        try:
+            if args.git_staged:
+                scanned_paths = [e.path for e in entries]
+                contents = {e.path: e.content for e in entries if e.content is not None}
+                line_map = added_lines(root, scanned_paths, staged=True, contents=contents)
+            else:
+                line_map = added_lines(root, files, staged=False, ref=args.git_diff)
+        except GitScopeError as exc:
+            _err(exc)
+            return 2
+    else:
+        line_map = None
+
+    enforce_require_scan(result, config)
     fail_on = config.effective_fail_on()
 
     stats: BaselineStats | None = None
     if baseline is not None:
         result.findings, stats = baseline.apply(result.findings)
+    # After the baseline, so its stale count still sees every finding.
+    if line_map is not None:
+        limit_to_added_lines(
+            result, {display_path(p, root): v for p, v in line_map.items()}
+        )
+    if (args.json or args.sarif or args.output is not None) and any(
+        e.reason == NOTHING_SCANNED_REASON for e in result.errors
+    ):
+        # The text report says so itself; machine-readable reports get a note.
+        _err("no files were scanned and --require-scan is set (exit 2)")
 
     if args.sarif:
         text = format_sarif(result, baseline=stats)
@@ -392,11 +486,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         try:
             count = write_baseline(args.write_baseline, result.findings)
         except BaselineError as exc:
-            sys.stderr.write(f"hidden-char-scan: {exc}\n")
+            _err(exc)
             return 2
-        sys.stderr.write(
-            f"hidden-char-scan: wrote {count} baseline "
-            f"entr{'y' if count == 1 else 'ies'} to {args.write_baseline}\n"
+        _err(
+            f"wrote {count} baseline "
+            f"entr{'y' if count == 1 else 'ies'} to {args.write_baseline}"
         )
         return 0
 

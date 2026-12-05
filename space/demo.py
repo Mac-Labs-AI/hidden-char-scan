@@ -64,6 +64,12 @@ SAMPLES: tuple[dict[str, str], ...] = (
         "blurb": "Already contains U+200B.",
     },
     {
+        "id": "escaped-json",
+        "label": "JSON Unicode escape",
+        "filename": "escaped_zwsp.json",
+        "blurb": "Already contains a \\u200B escape in a .json file.",
+    },
+    {
         "id": "bidi-rlo",
         "label": "Bidirectional override",
         "filename": "bidi_rlo.py",
@@ -355,7 +361,10 @@ def resolve_scan_text(
     if typed.strip() == "" and typed == "":
         return None
     # The visitor edited the box: scan what is visible there.
-    return typed, "pasted.txt"
+    # Use the filename field when it is set (for example config.json), so
+    # the ESCAPED detector can run on pasted JSON, TOML, or YAML.
+    name = (state.filename or "").strip() or "pasted.txt"
+    return typed, name
 
 
 def run_scan(

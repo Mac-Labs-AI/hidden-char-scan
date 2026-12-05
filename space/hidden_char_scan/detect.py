@@ -28,13 +28,16 @@ from hidden_char_scan.tables import (
     CODE_NAMES,
     CONFUSABLE_TO_LATIN,
     DEPRECATED_FORMAT,
+    ESCAPE_EXTENSIONS,
     GREEK_QUESTION_MARK,
+    INDIC_VIRAMA_SCRIPTS,
     NAMED_INVISIBLE,
     PROSE_EXTENSIONS,
     RTL_SCRIPTS,
     SLASH_LOOKALIKES,
     UNUSUAL_SPACES,
     ZWNJ_LEGITIMATE_SCRIPTS,
+    block_script,
     codepoint_label,
     fullwidth_symbol_to_ascii,
     fullwidth_to_ascii,
@@ -69,6 +72,7 @@ CODE_ENCODING = "ENCODING"
 CODE_COMBINING = "COMBINING"
 CODE_NONCHARACTER = "NONCHARACTER"
 CODE_REPLACEMENT = "REPLACEMENT"
+CODE_ESCAPED = "ESCAPED"
 
 ALL_CODES = (
     CODE_BIDI,
@@ -86,6 +90,25 @@ ALL_CODES = (
     CODE_ENCODING,
     CODE_NONCHARACTER,
     CODE_REPLACEMENT,
+    CODE_ESCAPED,
+)
+
+# Detectors whose characters are also reported when they are written as an
+# escape sequence (\\uXXXX) in JSON, TOML, or YAML. These are the hidden and
+# control characters. Lookalike letters, combining marks, unusual spaces, and
+# U+FFFD are left out: written as an escape they are visible in review.
+ESCAPABLE_CODES = frozenset(
+    {
+        CODE_BIDI,
+        CODE_INVISIBLE,
+        CODE_BOM,
+        CODE_TAG,
+        CODE_VARIATION_SELECTOR,
+        CODE_DEPRECATED,
+        CODE_CONTROL,
+        CODE_BLANK,
+        CODE_NONCHARACTER,
+    }
 )
 
 
@@ -120,11 +143,16 @@ class Finding:
     path: str | None = None
     # Sanitized snippet of the line (hidden characters shown as markers).
     context: str | None = None
+    # For ``ESCAPED`` findings: the escape sequence exactly as written in the
+    # file, for example ``\\u202e`` (always ASCII). ``None`` otherwise.
+    escape: str | None = None
 
     def __post_init__(self) -> None:
         # Guarantee that report text never carries the reported character.
         object.__setattr__(self, "name", safe_ascii(self.name))
         object.__setattr__(self, "why", safe_ascii(self.why))
+        if self.escape is not None:
+            object.__setattr__(self, "escape", safe_ascii(self.escape))
 
     def label(self) -> str:
         if self.code == CODE_ENCODING:
@@ -140,6 +168,8 @@ class Finding:
             payload["path"] = safe_ascii(payload["path"])
         if payload["context"] is None:
             del payload["context"]
+        if payload["escape"] is None:
+            del payload["escape"]
         return payload
 
     def fingerprint(self) -> str:
@@ -331,6 +361,49 @@ def _zwj_in_emoji_sequence(text: str, index: int) -> bool:
     return is_emoji_like(left) and is_emoji_like(right)
 
 
+KEYCAP_BASES = frozenset("0123456789#*")
+
+
+def _vs16_in_keycap(text: str, index: int) -> bool:
+    """True for U+FE0F in an emoji keycap: ``[0-9#*]`` U+FE0F U+20E3."""
+
+    return (
+        ord(text[index]) == 0xFE0F
+        and index > 0
+        and index + 1 < len(text)
+        and text[index - 1] in KEYCAP_BASES
+        and ord(text[index + 1]) == 0x20E3
+    )
+
+
+def _joiner_after_virama(text: str, index: int) -> bool:
+    """True for ZWJ or ZWNJ directly after a virama in a Brahmic script.
+
+    The virama is a mark with canonical combining class 9. It must follow a
+    letter of the same script (marks such as a nukta may sit in between).
+    This is how ZWJ and ZWNJ select half forms and explicit viramas in
+    Devanagari, Bengali, and related scripts.
+    """
+
+    if index < 2:
+        return False
+    virama = text[index - 1]
+    if unicodedata.combining(virama) != 9:
+        return False
+    script = block_script(ord(virama))
+    if script not in INDIC_VIRAMA_SCRIPTS:
+        return False
+    j = index - 2
+    while j >= 0 and unicodedata.category(text[j]) in ("Mn", "Mc"):
+        if block_script(ord(text[j])) != script:
+            return False
+        j -= 1
+    if j < 0:
+        return False
+    base = ord(text[j])
+    return is_letter(base) and script_of(base) == script
+
+
 def _vs_attached_to_emoji_or_symbol(text: str, index: int) -> bool:
     if index == 0:
         return False
@@ -447,11 +520,16 @@ def _combining_finding(
 
 
 def _scan_characters(
-    text: str, lines: _Lines, *, kind: str, strict: bool
+    text: str,
+    lines: _Lines,
+    *,
+    kind: str,
+    strict: bool,
+    positions: list[int] | None = None,
 ) -> list[Finding]:
     out: list[Finding] = []
 
-    for index in _interesting(text):
+    for index in _interesting(text) if positions is None else positions:
         ch = text[index]
         cp = ord(ch)
         cat = unicodedata.category(ch)
@@ -592,7 +670,18 @@ def _scan_characters(
             continue
 
         if is_variation_selector(cp):
-            if _vs_attached_to_emoji_or_symbol(text, index):
+            if _vs16_in_keycap(text, index):
+                if strict:
+                    out.append(
+                        mk(
+                            CODE_VARIATION_SELECTOR,
+                            "info",
+                            "Variation selector in an emoji keycap sequence "
+                            "(digit, # or *, then U+20E3), which is a normal "
+                            "use. Reported in strict mode for review.",
+                        )
+                    )
+            elif _vs_attached_to_emoji_or_symbol(text, index):
                 if strict:
                     out.append(
                         mk(
@@ -658,7 +747,14 @@ def _scan_characters(
             continue
 
         if cp == 0x200D:  # ZWJ
-            if _zwj_in_emoji_sequence(text, index):
+            if _joiner_after_virama(text, index):
+                severity = "medium" if strict else "info"
+                why = (
+                    "Zero-width joiner after a virama, which is a normal way "
+                    "to request a half form or conjunct in Indic scripts. "
+                    "Reported at low severity."
+                )
+            elif _zwj_in_emoji_sequence(text, index):
                 severity = "medium" if strict else "info"
                 why = (
                     "Zero-width joiner in an emoji sequence, which is a normal "
@@ -679,7 +775,14 @@ def _scan_characters(
             continue
 
         if cp == 0x200C:  # ZWNJ
-            if _nearby_scripts(text, index) & ZWNJ_LEGITIMATE_SCRIPTS:
+            if _joiner_after_virama(text, index):
+                severity = "medium" if strict else "info"
+                why = (
+                    "Zero-width non-joiner after a virama, which is a normal "
+                    "way to request an explicit virama form in Indic scripts. "
+                    "Reported at low severity."
+                )
+            elif _nearby_scripts(text, index) & ZWNJ_LEGITIMATE_SCRIPTS:
                 severity = "medium" if strict else "info"
                 why = (
                     "Zero-width non-joiner near a script that commonly uses it "
@@ -911,6 +1014,136 @@ def _scan_tokens(
     return findings
 
 
+# --- Escape pass (JSON, TOML, YAML) ----------------------------------------
+
+_ESCAPE_BODY = re.compile(r"u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8})")
+_LOW_SURROGATE_ESCAPE = re.compile(r"\\u([dD][c-fC-F][0-9A-Fa-f]{2})")
+
+
+def escape_scope(name: str | None) -> bool:
+    """True if ``name`` is a JSON, TOML, or YAML file (escape sequences are scanned)."""
+
+    if not name:
+        return False
+    return PurePath(name).suffix.lower() in ESCAPE_EXTENSIONS
+
+
+def _find_escapes(text: str) -> Iterator[tuple[int, int, int]]:
+    """Yield ``(start, end, code point)`` for each ``\\u``/``\\U`` escape.
+
+    A backslash only starts an escape when it is not itself escaped, so
+    ``\\\\u202e`` (an escaped backslash, then ``u202e``) is not an escape.
+    A JSON surrogate pair (``\\uD83D\\uDE00``) is one escape. A lone surrogate
+    is yielded with its surrogate value. Values above U+10FFFF are ignored.
+    """
+
+    length = len(text)
+    i = text.find("\\")
+    while i >= 0:
+        j = i
+        while j < length and text[j] == "\\":
+            j += 1
+        if (j - i) % 2 == 1:
+            match = _ESCAPE_BODY.match(text, j)
+            if match is not None:
+                cp = int(match.group(1) or match.group(2), 16)
+                end = match.end()
+                if 0xD800 <= cp <= 0xDBFF:
+                    low = _LOW_SURROGATE_ESCAPE.match(text, end)
+                    if low is not None:
+                        lo = int(low.group(1), 16)
+                        cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00)
+                        end = low.end()
+                if cp <= 0x10FFFF:
+                    yield j - 1, end, cp
+                j = end
+        i = text.find("\\", j)
+
+
+def _needs_check(cp: int) -> bool:
+    """Escapes for plain ASCII, tab, and newlines can never be a finding."""
+
+    return cp >= 0x7F or (cp < 0x20 and cp not in ALLOWED_CONTROLS)
+
+
+def _scan_escapes(text: str, lines: _Lines, *, kind: str, strict: bool) -> list[Finding]:
+    """Report escape sequences that stand for a character this tool flags.
+
+    Each escape is checked with the same rules as the character it stands
+    for: the escape is replaced by that character in a private copy of the
+    text (escapes for ASCII and newlines are left as written, so line
+    numbers do not move), the character pass runs on just those positions,
+    and each result is reported as its own ``ESCAPED`` finding at the
+    escape's location in the file. The copy is never returned or printed,
+    and a run of escapes is never joined into a message.
+    """
+
+    escapes = [e for e in _find_escapes(text) if _needs_check(e[2])]
+    if not escapes:
+        return []
+    pieces: list[str] = []
+    positions: list[int] = []
+    by_position: dict[int, tuple[int, int, int]] = {}
+    lone: list[tuple[int, int, int]] = []
+    pos = 0
+    size = 0
+    for start, end, cp in escapes:
+        if 0xD800 <= cp <= 0xDFFF:
+            lone.append((start, end, cp))
+            continue
+        chunk = text[pos:start]
+        pieces.append(chunk)
+        size += len(chunk)
+        pieces.append(chr(cp))
+        positions.append(size)
+        by_position[size] = (start, end, cp)
+        size += 1
+        pos = end
+    pieces.append(text[pos:])
+    shadow = "".join(pieces)
+    shadow_lines = _Lines(shadow)
+
+    out: list[Finding] = []
+
+    def escaped(start: int, end: int, cp: int, severity: str, code: str, name: str) -> Finding:
+        literal = text[start:end]
+        line, column = lines.locate(start)
+        return Finding(
+            line,
+            column,
+            CODE_ESCAPED,
+            severity,
+            cp,
+            name,
+            f"Escape sequence {literal} in the file text stands for "
+            f"{codepoint_label(cp)}, which is reported as {code} when it is "
+            "written directly. A program that reads this file gets the real "
+            "character.",
+            escape=literal,
+        )
+
+    for finding in _scan_characters(
+        shadow, shadow_lines, kind=kind, strict=strict, positions=positions
+    ):
+        if finding.code not in ESCAPABLE_CODES:
+            continue
+        index = shadow_lines.starts[finding.line - 1] + finding.column - 1
+        start, end, cp = by_position[index]
+        out.append(escaped(start, end, cp, finding.severity, finding.code, finding.name))
+    for start, end, cp in lone:
+        out.append(
+            escaped(
+                start,
+                end,
+                cp,
+                "high" if strict else "medium",
+                CODE_CONTROL,
+                "LONE SURROGATE",
+            )
+        )
+    return out
+
+
 def analyze_text(
     text: str,
     *,
@@ -925,12 +1158,16 @@ def analyze_text(
     selects the code-vs-prose profile (for text that has no real path); it
     is never copied into the findings. Lone surrogates in
     U+DC80..U+DCFF are treated as invalid input bytes (see ``ENCODING``).
+    For a JSON, TOML, or YAML name, ``\\uXXXX`` escapes that stand for a
+    flagged character are reported too (``ESCAPED``).
     """
 
     lines = _Lines(text)
     kind = _file_kind(name_hint or path, text)
     findings = _scan_characters(text, lines, kind=kind, strict=strict)
     findings.extend(_scan_tokens(text, lines, kind=kind, strict=strict))
+    if escape_scope(name_hint or path):
+        findings.extend(_scan_escapes(text, lines, kind=kind, strict=strict))
     findings.sort(key=lambda f: (f.line, f.column, SEVERITY_ORDER.get(f.severity, 0)))
     if path:
         findings = [f.with_path(path) for f in findings]

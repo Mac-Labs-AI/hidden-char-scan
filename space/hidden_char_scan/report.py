@@ -12,7 +12,7 @@ from collections import Counter
 
 from hidden_char_scan.baseline import BaselineStats
 from hidden_char_scan.detect import SEVERITY_ORDER, Finding, safe_ascii
-from hidden_char_scan.scan import ScanResult
+from hidden_char_scan.scan import NOTHING_SCANNED_PATH, ScanResult
 
 
 def highest_severity(findings: list[Finding]) -> str | None:
@@ -72,11 +72,22 @@ def format_text(
     parts = [f"{counts[level]} {level}" for level in ("high", "medium", "info") if counts[level]]
     finding_summary = ", ".join(parts) if parts else "0 findings"
 
+    ignored = result.files_ignored
     lines.append(
         f"Scanned {result.files_scanned} file"
         f"{'' if result.files_scanned == 1 else 's'} "
-        f"({result.files_skipped} skipped). {finding_summary}."
+        f"({result.files_skipped} skipped, {ignored} not scanned by file type). "
+        f"{finding_summary}."
     )
+    if ignored:
+        common = ", ".join(
+            f"{safe_ascii(ext)} x{count}"
+            for ext, count in sorted(result.ignored.items(), key=lambda kv: (-kv[1], kv[0]))[:5]
+        )
+        lines.append(
+            f"  not scanned: {ignored} file{'' if ignored == 1 else 's'} with a file "
+            f"type that is not scanned by default ({common}); use --all-text to scan them."
+        )
     if baseline is not None:
         lines.append(
             f"Baseline: {baseline.suppressed} known finding"
@@ -86,15 +97,29 @@ def format_text(
         )
     for skipped in result.skipped:
         lines.append(f"  skipped {safe_ascii(skipped.path)}: {safe_ascii(skipped.reason)}")
+    if result.added_lines_only:
+        lines.append(
+            f"Added lines only: {result.outside_added_lines} finding"
+            f"{'' if result.outside_added_lines == 1 else 's'} on unchanged lines "
+            f"not shown; {len(result.whole_file)} file"
+            f"{'' if len(result.whole_file) == 1 else 's'} reported whole."
+        )
+        for whole in result.whole_file:
+            lines.append(f"  whole file {safe_ascii(whole.path)}: {safe_ascii(whole.reason)}")
     for error in result.errors:
         lines.append(f"  error {safe_ascii(error.path)}: {safe_ascii(error.reason)}")
-    if result.errors:
+    nothing_scanned = any(e.path == NOTHING_SCANNED_PATH for e in result.errors)
+    if nothing_scanned and len(result.errors) == 1:
+        lines.append("Result: ERROR (no files were scanned and --require-scan is set).")
+    elif result.errors:
         lines.append(
             f"Result: ERROR ({len(result.errors)} "
             f"error{'' if len(result.errors) == 1 else 's'}; some files were not scanned)."
         )
     elif should_fail(result.findings, fail_on):
         lines.append(f"Result: FAIL (fail-on {fail_on}).")
+    elif result.files_scanned == 0:
+        lines.append("Result: OK, but no files were scanned.")
     else:
         lines.append("Result: OK.")
     return "\n".join(lines) + "\n"
@@ -111,7 +136,12 @@ def report_dict(
     Existing keys are stable. ``result`` (``ok``, ``fail``, or ``error``) and
     ``exit_code`` repeat the command's status. ``baseline_suppressed`` and
     ``baseline_stale`` appear only when a baseline was used, and each finding may carry a
-    ``context`` string. File names and reasons are ASCII-safe: anything outside
+    ``context`` string (and an ``ESCAPED`` finding an ``escape`` string).
+    ``require_scan`` (true) appears only when it was set; with it, a run that
+    scanned nothing has an error. ``added_lines_only`` appears only with
+    ``--added-lines-only``. ``files_ignored`` and ``ignored_by_type`` count files a
+    directory walk did not scan because of their type (see ``--all-text``).
+    File names and reasons are ASCII-safe: anything outside
     printable ASCII is written as ``<U+XXXX>``.
     """
 
@@ -131,11 +161,25 @@ def report_dict(
             for e in result.errors
         ],
     }
+    payload["files_ignored"] = result.files_ignored
+    payload["ignored_by_type"] = {
+        safe_ascii(ext): count for ext, count in sorted(result.ignored.items())
+    }
     payload["result"] = ("ok", "fail", "error")[status]
     payload["exit_code"] = status
     if baseline is not None:
         payload["baseline_suppressed"] = baseline.suppressed
         payload["baseline_stale"] = baseline.stale
+    if result.require_scan:
+        payload["require_scan"] = True
+    if result.added_lines_only:
+        payload["added_lines_only"] = {
+            "findings_not_shown": result.outside_added_lines,
+            "whole_file": [
+                {"path": safe_ascii(w.path), "reason": safe_ascii(w.reason)}
+                for w in result.whole_file
+            ],
+        }
     return payload
 
 

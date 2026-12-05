@@ -344,6 +344,41 @@ def script_of(cp: int) -> str | None:
     return "Other"
 
 
+@lru_cache(maxsize=4096)
+def block_script(cp: int) -> str | None:
+    """Return the script whose block contains ``cp`` (letters and marks alike).
+
+    Unlike :func:`script_of` this does not require a letter, so it also names
+    the script of a combining mark such as a virama.
+    """
+    for start, end, name in _SCRIPT_RANGES:
+        if start <= cp <= end:
+            return name
+    return None
+
+
+# Brahmic scripts where ZWJ or ZWNJ after a virama selects a conjunct,
+# half form, or explicit virama form (Unicode Standard, chapter 12).
+INDIC_VIRAMA_SCRIPTS = frozenset(
+    {
+        "Devanagari",
+        "Bengali",
+        "Gurmukhi",
+        "Gujarati",
+        "Oriya",
+        "Tamil",
+        "Telugu",
+        "Kannada",
+        "Malayalam",
+        "Sinhala",
+    }
+)
+
+# File types whose text format turns \uXXXX (and \UXXXXXXXX) escapes into
+# characters: JSON (including MCP server descriptors), TOML, and YAML.
+ESCAPE_EXTENSIONS = frozenset({".json", ".jsonc", ".json5", ".toml", ".yaml", ".yml"})
+
+
 def is_letter(cp: int) -> bool:
     return unicodedata.category(chr(cp)).startswith("L")
 
@@ -464,6 +499,20 @@ CODE_EXTENSIONS = frozenset(
         ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".rb", ".pl",
         ".lua", ".sql", ".xml", ".xsl", ".xsd", ".toml", ".ini", ".cfg",
         ".yml", ".yaml", ".cmake", ".mk",
+        # Added in 0.1.1: other common source, build, and config types that a
+        # directory walk used to pass over without listing them.
+        ".kt", ".kts", ".groovy", ".gradle", ".scala", ".sc",
+        ".swift", ".m", ".mm", ".cxx", ".hxx", ".hh", ".cu", ".cuh",
+        ".cs", ".csx", ".fs", ".fsx", ".vb",
+        ".php", ".phtml", ".pm", ".rake", ".gemspec", ".erb",
+        ".dart", ".vue", ".svelte", ".astro", ".ejs", ".hbs",
+        ".ps1", ".psm1", ".psd1", ".bat", ".cmd",
+        ".tf", ".tfvars", ".hcl", ".nix", ".bzl", ".bazel",
+        ".r", ".jl", ".ex", ".exs", ".erl", ".hrl", ".hs", ".elm",
+        ".ml", ".mli", ".clj", ".cljs", ".edn", ".lisp", ".el", ".scm", ".rkt",
+        ".nim", ".zig", ".sol", ".vim", ".pyx", ".pxd",
+        ".proto", ".graphql", ".gql", ".j2", ".jinja", ".tmpl", ".tpl",
+        ".properties", ".m4", ".ac", ".am",
     }
 )
 
@@ -476,7 +525,11 @@ PROSE_EXTENSIONS = frozenset(
 
 # Extensionless file names that are source or build files.
 CODE_NAMES = frozenset(
-    {"makefile", "dockerfile", "vagrantfile", "jenkinsfile", "rakefile"}
+    {
+        "makefile", "dockerfile", "vagrantfile", "jenkinsfile", "rakefile",
+        "gnumakefile", "containerfile", "gemfile", "podfile", "brewfile",
+        "justfile", "procfile",
+    }
 )
 
 # Extensionless file names that are ordinary documents.
@@ -488,7 +541,7 @@ PROSE_NAMES = frozenset(
 )
 
 # Extra extensions that are scanned by default but get no severity tweak.
-EXTRA_SCAN_EXTENSIONS = frozenset({".css", ".patch", ".diff"})
+EXTRA_SCAN_EXTENSIONS = frozenset({".css", ".scss", ".sass", ".less", ".patch", ".diff"})
 
 
 # --- Curated lookalike punctuation (not a full confusables database) ---
@@ -515,3 +568,38 @@ def fullwidth_symbol_to_ascii(cp: int) -> str:
 
 def is_math_digit(cp: int) -> bool:
     return 0x1D7CE <= cp <= 0x1D7FF
+
+
+# File signatures of common binary formats. Used only to decide whether a
+# staged or changed file that contains NUL bytes is a real binary (listed as
+# skipped) or text that should not pass as clean.
+BINARY_SIGNATURES: tuple[tuple[bytes, str], ...] = (
+    (b"\x89PNG\r\n\x1a\n", "PNG image"),
+    (b"\xff\xd8\xff", "JPEG image"),
+    (b"GIF87a", "GIF image"),
+    (b"GIF89a", "GIF image"),
+    (b"%PDF-", "PDF document"),
+    (b"PK\x03\x04", "ZIP archive"),
+    (b"PK\x05\x06", "ZIP archive"),
+    (b"\x1f\x8b", "gzip data"),
+    (b"BZh", "bzip2 data"),
+    (b"\xfd7zXZ\x00", "xz data"),
+    (b"\x28\xb5\x2f\xfd", "zstd data"),
+    (b"7z\xbc\xaf\x27\x1c", "7-Zip archive"),
+    (b"\x7fELF", "ELF binary"),
+    (b"MZ", "Windows executable"),
+    (b"\xcf\xfa\xed\xfe", "Mach-O binary"),
+    (b"\xce\xfa\xed\xfe", "Mach-O binary"),
+    (b"\xca\xfe\xba\xbe", "Java class or Mach-O binary"),
+    (b"\x00asm", "WebAssembly module"),
+    (b"wOFF", "WOFF font"),
+    (b"wOF2", "WOFF2 font"),
+    (b"\x00\x01\x00\x00\x00", "TrueType font"),
+    (b"OTTO", "OpenType font"),
+    (b"\x00\x00\x01\x00", "ICO image"),
+    (b"BM", "BMP image"),
+    (b"SQLite format 3\x00", "SQLite database"),
+    (b"\xed\xab\xee\xdb", "RPM package"),
+    (b"!<arch>\n", "ar archive"),
+)
+

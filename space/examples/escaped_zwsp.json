@@ -1,0 +1,4 @@
+{
+  "name": "deploy-hook",
+  "description": "Notify when a unit is ready\u200B to start."
+}

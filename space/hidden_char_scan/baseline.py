@@ -20,7 +20,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from hidden_char_scan.detect import Finding, fingerprint_of
+from hidden_char_scan.detect import Finding, fingerprint_of, safe_ascii
 
 BASELINE_VERSION = 1
 BASELINE_TOOL = "hidden-char-scan"
@@ -90,13 +90,13 @@ def load_baseline(path: Path) -> Baseline:
     try:
         raw = path.read_text(encoding="utf-8")
     except OSError as exc:
-        raise BaselineError(f"cannot read baseline {path}: {exc.strerror or exc}") from exc
+        raise BaselineError(f"cannot read baseline {safe_ascii(str(path))}: {safe_ascii(str(exc.strerror or exc))}") from exc
     except UnicodeDecodeError as exc:
-        raise BaselineError(f"baseline {path} is not valid UTF-8") from exc
+        raise BaselineError(f"baseline {safe_ascii(str(path))} is not valid UTF-8") from exc
     try:
         data = json.loads(raw)
     except json.JSONDecodeError as exc:
-        raise BaselineError(f"baseline {path} is not valid JSON: {exc.msg}") from exc
+        raise BaselineError(f"baseline {safe_ascii(str(path))} is not valid JSON: {safe_ascii(exc.msg)}") from exc
     if (
         not isinstance(data, dict)
         or data.get("tool") != BASELINE_TOOL
@@ -104,7 +104,7 @@ def load_baseline(path: Path) -> Baseline:
         or not isinstance(data.get("entries"), list)
     ):
         raise BaselineError(
-            f"{path} is not a version {BASELINE_VERSION} hidden-char-scan baseline"
+            f"{safe_ascii(str(path))} is not a version {BASELINE_VERSION} hidden-char-scan baseline"
         )
     return Baseline({_entry_fingerprint(e, i) for i, e in enumerate(data["entries"], 1)})
 
@@ -147,5 +147,7 @@ def write_baseline(path: Path, findings: list[Finding]) -> int:
     try:
         path.write_text(text, encoding="utf-8")
     except OSError as exc:
-        raise BaselineError(f"cannot write baseline {path}: {exc.strerror or exc}") from exc
+        raise BaselineError(
+            f"cannot write baseline {safe_ascii(str(path))}: {safe_ascii(str(exc.strerror or exc))}"
+        ) from exc
     return len(payload["entries"])  # type: ignore[arg-type]

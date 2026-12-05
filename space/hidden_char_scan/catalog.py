@@ -11,6 +11,7 @@ from hidden_char_scan.detect import (
     CODE_CONTROL,
     CODE_DEPRECATED,
     CODE_ENCODING,
+    CODE_ESCAPED,
     CODE_INVISIBLE,
     CODE_MIXED_SCRIPT,
     CODE_NONCHARACTER,
@@ -39,6 +40,10 @@ DETECTORS: tuple[tuple[str, str], ...] = (
     (CODE_ENCODING, "bytes that are not valid UTF-8 (reported as 0xNN, not a code point)"),
     (CODE_NONCHARACTER, "Unicode noncharacters (U+FDD0..U+FDEF, U+nFFFE, U+nFFFF)"),
     (CODE_REPLACEMENT, "U+FFFD replacement character (earlier decoding damage)"),
+    (
+        CODE_ESCAPED,
+        "JSON/TOML/YAML escape (\\uXXXX) for a character one of the above would flag",
+    ),
 )
 
 DETECTOR_CODES: tuple[str, ...] = tuple(code for code, _ in DETECTORS)

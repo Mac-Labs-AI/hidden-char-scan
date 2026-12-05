@@ -13,7 +13,7 @@ from hidden_char_scan import __version__
 from hidden_char_scan.baseline import BaselineStats
 from hidden_char_scan.catalog import DETECTOR_CODES, DETECTORS
 from hidden_char_scan.detect import Finding, safe_ascii
-from hidden_char_scan.scan import ScanResult
+from hidden_char_scan.scan import NOTHING_SCANNED_PATH, ScanResult
 
 SARIF_VERSION = "2.1.0"
 SARIF_SCHEMA = (
@@ -55,6 +55,7 @@ def _result(finding: Finding) -> dict[str, object]:
         "properties": {
             "severity": finding.severity,
             "codepoint": finding.label(),
+            **({"escape": finding.escape} if finding.escape is not None else {}),
         },
     }
 
@@ -81,8 +82,25 @@ def sarif_report(
         }
         for code, description in DETECTORS
     ]
-    notifications = [_notification(e.path, e.reason, "error") for e in result.errors]
+    notifications = [
+        {"level": "error", "message": {"text": safe_ascii(e.reason)}}
+        if e.path == NOTHING_SCANNED_PATH
+        else _notification(e.path, e.reason, "error")
+        for e in result.errors
+    ]
     notifications += [_notification(s.path, s.reason, "note") for s in result.skipped]
+    if result.files_ignored:
+        notifications.append(
+            {
+                "level": "note",
+                "message": {
+                    "text": (
+                        f"{result.files_ignored} file(s) not scanned because their file "
+                        "type is not scanned by default (use --all-text)."
+                    )
+                },
+            }
+        )
     invocation: dict[str, object] = {
         "executionSuccessful": not result.errors,
         "toolExecutionNotifications": notifications,
@@ -93,11 +111,18 @@ def sarif_report(
         "results": [_result(f) for f in result.findings],
         "invocations": [invocation],
     }
-    if baseline is not None:
-        run["properties"] = {
-            "baselineSuppressed": baseline.suppressed,
-            "baselineStale": baseline.stale,
+    properties: dict[str, object] = {"filesIgnored": result.files_ignored}
+    if result.require_scan:
+        properties["requireScan"] = True
+    if result.added_lines_only:
+        properties["addedLinesOnly"] = {
+            "findingsNotShown": result.outside_added_lines,
+            "wholeFile": [safe_ascii(w.path) for w in result.whole_file],
         }
+    if baseline is not None:
+        properties["baselineSuppressed"] = baseline.suppressed
+        properties["baselineStale"] = baseline.stale
+    run["properties"] = properties
     return {"$schema": SARIF_SCHEMA, "version": SARIF_VERSION, "runs": [run]}
 
 
