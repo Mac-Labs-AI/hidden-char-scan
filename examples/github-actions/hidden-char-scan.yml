@@ -34,12 +34,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      # The package is standard-library only. From a checkout of this project:
+      # The package is standard-library only and is published on PyPI.
+      # Pin the version you want:
+      #   python -m pip install hidden-char-scan==0.1.1
+      # From a checkout of this project instead:
       #   python -m pip install ./path/to/hidden-char-scan
-      # Once it is published to a package index, pin an exact version, for
-      # example: python -m pip install hidden-char-scan==0.1.1
       - name: Install hidden-char-scan
-        run: python -m pip install .
+        run: python -m pip install hidden-char-scan==0.1.1
 
       # The summary line in the log says how many files were not scanned
       # because of their file type. If your project uses types the default
@@ -72,7 +73,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install hidden-char-scan
-        run: python -m pip install .
+        run: python -m pip install hidden-char-scan==0.1.1
       # No --require-scan here: a pull request that only changes images
       # legitimately scans nothing. Add --added-lines-only to report only
       # findings on lines the pull request adds or changes (new, renamed, and

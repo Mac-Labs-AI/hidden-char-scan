@@ -5,10 +5,12 @@ The portable skill for running this tool is
 single source of truth for how an agent installs and runs the scanner, reads the
 `--json` report, and interprets exit codes. Read it instead of guessing.
 
-Quick start (Python 3.11+, standard library only):
+Quick start (Python 3.11+, standard library only). Install with
+`pip install hidden-char-scan==0.1.1`, then:
 
 ```bash
-python -m hidden_char_scan --json PATH [PATH ...]
+hidden-char-scan --json PATH [PATH ...]
+# or: python -m hidden_char_scan --json PATH [PATH ...]
 ```
 
 Exit 0 is clean, 1 is a finding at the `--fail-on` level, 2 is an error

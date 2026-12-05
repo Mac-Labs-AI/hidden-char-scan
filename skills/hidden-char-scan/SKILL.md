@@ -25,18 +25,22 @@ characters. Do not use it for that.
 ## Requirements and install
 
 - Python 3.11 or newer. The scanner uses only the Python standard library.
-- It is not on a package index yet. From a checkout of the project, in the
-  project directory:
+- Install from PyPI:
+
+  ```bash
+  python -m pip install hidden-char-scan==0.1.1
+  ```
+
+  After that, `hidden-char-scan` is on PATH.
+- From a checkout of the project (development), in the project directory:
 
   ```bash
   python -m pip install -e .
   ```
 
-  After that, `hidden-char-scan` is on PATH. You can also skip installing and run
-  it from the checkout with `PYTHONPATH=src python -m hidden_char_scan ...`
-  (in the project directory) or with the project's virtual environment's Python.
-  If a package index release exists later, `python -m pip install hidden-char-scan`
-  will work; do not assume it does today.
+  You can also skip installing and run it from the checkout with
+  `PYTHONPATH=src python -m hidden_char_scan ...` (in the project directory) or
+  with the project's virtual environment's Python.
 
 Check that it runs: `python -m hidden_char_scan --version`.
 

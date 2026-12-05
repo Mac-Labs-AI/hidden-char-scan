@@ -3,8 +3,10 @@
 # there are files to pass, so --require-scan only fails when a config
 # allow_paths entry swallows every one of them.
 #
-# Install the package first so the command is on PATH, from a checkout of this
-# project:   python -m pip install ./path/to/hidden-char-scan
+# Install the package first so the command is on PATH:
+#   python -m pip install hidden-char-scan==0.1.1
+# From a checkout of this project instead:
+#   python -m pip install ./path/to/hidden-char-scan
 repos:
   - repo: local
     hooks:
