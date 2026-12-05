@@ -69,12 +69,15 @@ def test_stdin_oversize_is_an_error(monkeypatch, capsys) -> None:
     assert payload["errors"][0]["path"] == "<stdin>"
 
 
-def test_stdin_binary_is_skipped_with_reason(monkeypatch, capsys) -> None:
+def test_stdin_with_nul_is_an_error(monkeypatch, capsys) -> None:
+    # Since 0.1.1: standard input is always read explicitly, so NUL bytes
+    # make the run an error instead of a quiet skip.
     _feed(monkeypatch, b"ab\x00cd")
     code = main(["--json", "--stdin"])
     payload = json.loads(capsys.readouterr().out)
-    assert code == 0
-    assert payload["skipped"][0]["path"] == "<stdin>"
+    assert code == 2
+    assert payload["errors"][0]["path"] == "<stdin>"
+    assert payload["skipped"] == []
 
 
 def test_stdin_filename_changes_profile_but_is_not_echoed(monkeypatch, capsys) -> None:

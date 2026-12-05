@@ -43,7 +43,7 @@ from hidden_char_scan.config import (
 )
 from hidden_char_scan.detect import safe_ascii
 from hidden_char_scan.report import report_dict
-from hidden_char_scan.scan import scan_paths, scan_text
+from hidden_char_scan.scan import enforce_require_scan, scan_paths, scan_text
 
 SERVER_NAME = "hidden-char-scan"
 LEGACY_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -125,6 +125,13 @@ TOOLS: list[dict[str, Any]] = [
                     "minimum": 0,
                     "description": f"Skip files larger than this (default {DEFAULT_MAX_BYTES}; 0 means no limit).",
                 },
+                "require_scan": {
+                    "type": "boolean",
+                    "description": (
+                        "If true, a call that scans no files returns result 'error' "
+                        "(exit_code 2) instead of an OK with files_scanned 0."
+                    ),
+                },
                 **_COMMON_PROPERTIES,
             },
             "required": ["paths"],
@@ -201,6 +208,7 @@ def _config_from(args: dict[str, Any], allowed: set[str]) -> tuple[ScanConfig, b
             strict=args["strict"] if "strict" in args else None,
             all_text=args["all_text"] if "all_text" in args else None,
             max_bytes=args["max_bytes"] if "max_bytes" in args else None,
+            require_scan=args["require_scan"] if "require_scan" in args else None,
             allow_codepoints=args["allow_codepoints"] if "allow_codepoints" in args else None,
         )
     except ConfigError as exc:
@@ -213,6 +221,8 @@ def _config_from(args: dict[str, Any], allowed: set[str]) -> tuple[ScanConfig, b
         raise ToolInputError("strict must be a boolean")
     if "all_text" in args and not isinstance(args["all_text"], bool):
         raise ToolInputError("all_text must be a boolean")
+    if "require_scan" in args and not isinstance(args["require_scan"], bool):
+        raise ToolInputError("require_scan must be a boolean")
     context = args.get("include_context", True)
     if not isinstance(context, bool):
         raise ToolInputError("include_context must be a boolean")
@@ -238,7 +248,16 @@ def _baseline_from(args: dict[str, Any], cfg: ScanConfig):
 def _tool_scan_paths(args: dict[str, Any]) -> dict[str, Any]:
     cfg, context = _config_from(
         args,
-        {"paths", "all_text", "max_bytes", "config", "ignore_config", "baseline", *_COMMON_PROPERTIES},
+        {
+            "paths",
+            "all_text",
+            "max_bytes",
+            "require_scan",
+            "config",
+            "ignore_config",
+            "baseline",
+            *_COMMON_PROPERTIES,
+        },
     )
     paths = args.get("paths")
     if (
@@ -248,6 +267,7 @@ def _tool_scan_paths(args: dict[str, Any]) -> dict[str, Any]:
     ):
         raise ToolInputError("paths must be a non-empty list of strings")
     result = scan_paths([Path(p) for p in paths], cfg, context=context)
+    enforce_require_scan(result, cfg)
     baseline = _baseline_from(args, cfg)
     stats = None
     if baseline is not None:
@@ -382,7 +402,7 @@ def handle_message(message: Any) -> dict[str, Any] | None:
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,
-                "result": _tool_result({"error": str(exc)}, is_error=True),
+                "result": _tool_result({"error": safe_ascii(str(exc))}, is_error=True),
             }
         return {"jsonrpc": "2.0", "id": req_id, "result": _tool_result(payload)}
     return _error(req_id, -32601, "Method not found")

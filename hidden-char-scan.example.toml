@@ -16,6 +16,11 @@ skip_vcs = true
 # If true, scan any valid UTF-8 text file, not only known extensions.
 all_text = false
 
+# If true, a run that scanned no files at all is an error (exit 2) instead of
+# "Result: OK, but no files were scanned." Same as --require-scan.
+# Recommended for CI scans of a whole tree; not for changed-files scans.
+# require_scan = true
+
 # Skip files larger than this many bytes (default 33554432, i.e. 32 MiB;
 # 0 means no limit). A skipped file is listed in the report. A file named on
 # the command line that is over the limit is an error.
@@ -35,6 +40,7 @@ all_text = false
 
 # These are command-line options, not config keys:
 #   --git-staged / --git-diff[=REF]   scan only changed files
+#   --added-lines-only                with those, only lines the diff adds
 #   --stdin or "-"                    scan standard input (shown as <stdin>)
 #   --sarif [-o PATH]                 SARIF 2.1.0 report
 #   --no-context                      omit the sanitized line snippet

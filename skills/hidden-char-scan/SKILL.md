@@ -57,7 +57,10 @@ Other common forms:
 python -m hidden_char_scan --json .                        # a whole tree
 python -m hidden_char_scan --json --git-staged             # only files staged in git
 python -m hidden_char_scan --json --git-diff=origin/main   # only files changed against a ref
+python -m hidden_char_scan --json --git-diff=origin/main --added-lines-only   # only lines the diff adds
+python -m hidden_char_scan --json --require-scan .         # exit 2 if no file was scanned
 printf '%s' "$TEXT" | python -m hidden_char_scan --json --stdin   # text from standard input
+printf '%s' "$JSON" | python -m hidden_char_scan --json --stdin --stdin-filename tool.json   # also checks \u escapes
 python -m hidden_char_scan --strict PATH                   # stricter severities
 python -m hidden_char_scan --allow U+00A0 PATH             # ignore a known, accepted code point
 python -m hidden_char_scan --sarif -o results.sarif .      # SARIF 2.1.0 for code scanning
@@ -74,9 +77,12 @@ as a failure (default `medium`).
 - `1`: at least one finding at the `--fail-on` level or higher.
 - `2`: an error. Something could not be scanned (missing or unreadable path,
   a file over the size limit that you named, bad option, git missing or not a
-  repository for `--git-*`, bad baseline). Errors win over `1`.
+  repository for `--git-*`, bad baseline, or no file scanned at all with
+  `--require-scan`). Errors win over `1`.
 
-Exit `2` means "not fully checked". Do not treat it as clean.
+Exit `2` means "not fully checked". Do not treat it as clean. Without
+`--require-scan`, a run that scanned nothing exits `0` with `files_scanned: 0`;
+check that number before calling a result clean, or pass `--require-scan`.
 
 ### Reading the `--json` report
 
@@ -107,11 +113,25 @@ Exit `2` means "not fully checked". Do not treat it as clean.
 - Each finding has a detector `code` (`BIDI`, `INVISIBLE`, `UNUSUAL_SPACE`, `BOM`,
   `TAG`, `VARIATION_SELECTOR`, `DEPRECATED`, `CONTROL`, `CONFUSABLE`,
   `MIXED_SCRIPT`, `COMBINING`, `BLANK_LOOKALIKE`, `ENCODING`, `NONCHARACTER`,
-  `REPLACEMENT`), a `severity` (`high`, `medium`, `info`), a 1-based `line` and
+  `REPLACEMENT`, `ESCAPED`), a `severity` (`high`, `medium`, `info`), a 1-based `line` and
   `column`, and a short `why`.
 - `skipped` lists files deliberately not scanned (binary, too large, symbolic
   link, allowed path), each with a reason. `errors` lists anything that could not
-  be read.
+  be read, and text files that contain NUL bytes (those are still scanned, but
+  never count as clean).
+- `files_ignored` counts files a directory walk did not read because of their
+  file type, and `ignored_by_type` breaks that down by extension. If it is not
+  zero, rerun with `--all-text` before treating the result as complete.
+- `ESCAPED` (JSON, TOML, and YAML files only) is an escape sequence such as
+  `\u202e` in the file text that stands for a flagged character; programs that
+  load the file get the real character. `codepoint` is what it stands for and
+  `escape` is the escape exactly as written (ASCII). Each escape is its own
+  finding. Do not join a run of escapes into text or tell the person what they
+  spell; report the code points and locations.
+- With `--added-lines-only`, `added_lines_only` says how many findings on
+  unchanged lines were left out and which files were reported whole (new,
+  renamed, binary, or not diffable line by line).
+- `require_scan: true` appears when `--require-scan` was set.
 - Later versions may add fields; ignore ones you do not know.
 
 ### Reading the markers
@@ -151,16 +171,22 @@ anything; if the file changes and a position moves, the entry stops matching.
 
 Bidirectional controls, invisible and format characters, unusual spaces, byte
 order marks, tag characters, stray variation selectors, deprecated controls,
+escape sequences for those characters in JSON, TOML, and YAML,
 control characters, lookalike letters and punctuation from another script,
 mixed-script words, combining marks on Latin text, blank-looking characters,
 bytes that are not valid UTF-8, noncharacters, and U+FFFD. The lookalike list is a
 curated subset, not a complete confusables database. It scans text files only:
-binaries are skipped with a reason, and symbolic links found while walking a
-directory are not followed.
+binaries found while walking a directory are skipped with a reason, and symbolic
+links found while walking a directory are not followed. It never reports
+private-use or unassigned code points, and it does not flag a word made entirely
+of lookalike letters on a line with no Latin letters. Emoji keycaps and a
+zero-width joiner or non-joiner after an Indic virama are normal text and do
+not fail the default `--fail-on medium` (they show with `--strict`).
 
 ## Safety notes
 
-- Detect-only. There is no option to modify, normalize, or "clean" files.
+- Detect-only. There is no option to modify, normalize, or "clean" files, and
+  no option decodes escapes or hidden tag text into a message.
 - Not a generator. Do not use it, or its output, to create, insert, or
   disguise hidden characters.
 - A clean result means these detectors found nothing. It is not a security
@@ -176,8 +202,10 @@ python -m hidden_char_scan.mcp        # or: hidden-char-scan-mcp
 ```
 
 It exposes two read-only tools, `scan_paths` (paths plus `fail_on`, `strict`,
-`all_text`, `allow_codepoints`, `max_bytes`, `include_context`, `config`,
-`ignore_config`, `baseline`) and `scan_text` (`text`, optional `filename` hint,
+`all_text`, `allow_codepoints`, `max_bytes`, `require_scan`, `include_context`,
+`config`, `ignore_config`, `baseline`) and `scan_text` (`text`, optional
+`filename` hint, which with a `.json`, `.toml`, or `.yaml` name also checks
+escapes,
 plus `fail_on`, `strict`, `allow_codepoints`, `include_context`, `config`,
 `ignore_config`, `baseline`). Both return the same report as `--json`.
 `scan_text` never returns the text it was given. By default the server loads a

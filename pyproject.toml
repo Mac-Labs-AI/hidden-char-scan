@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hidden-char-scan"
-version = "0.1.0"
+version = "0.1.1"
 description = "Scan text files for hidden or confusable Unicode characters (CLI, SARIF, pre-commit, and an optional MCP server)."
 readme = "README.md"
 license = "MIT"
@@ -48,7 +48,6 @@ hidden-char-scan-mcp = "hidden_char_scan.mcp:main"
 Homepage = "https://mac-labs-ai.github.io/hidden-char-scan/"
 Repository = "https://github.com/Mac-Labs-AI/hidden-char-scan"
 Issues = "https://github.com/Mac-Labs-AI/hidden-char-scan/issues"
-Project = "https://mac-labs-ai.github.io/hidden-char-scan/"
 "Hack Week 26" = "https://hackweek.opensuse.org/26/projects/hidden-char-scan"
 
 [tool.setuptools.packages.find]

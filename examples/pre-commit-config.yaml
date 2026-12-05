@@ -1,5 +1,7 @@
 # Example .pre-commit-config.yaml entry. The hook scans the files pre-commit
-# passes to it and fails the commit at --fail-on.
+# passes to it and fails the commit at --fail-on. pre-commit only runs it when
+# there are files to pass, so --require-scan only fails when a config
+# allow_paths entry swallows every one of them.
 #
 # Install the package first so the command is on PATH, from a checkout of this
 # project:   python -m pip install ./path/to/hidden-char-scan
@@ -8,10 +10,12 @@ repos:
     hooks:
       - id: hidden-char-scan
         name: hidden-char-scan
-        entry: hidden-char-scan --fail-on medium
+        entry: hidden-char-scan --fail-on medium --require-scan
         language: system
         types: [text]
-        # To scan whatever is staged instead of pre-commit's file list, use:
+        # To scan whatever is staged instead of pre-commit's file list, use
+        # (without --require-scan: a commit of only binary files scans
+        # nothing; add --added-lines-only to report only the staged lines):
         #   entry: hidden-char-scan --git-staged
         #   pass_filenames: false
         #   always_run: true

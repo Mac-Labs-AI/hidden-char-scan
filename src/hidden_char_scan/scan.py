@@ -9,6 +9,7 @@ symbolic links, allowed paths) are recorded as skipped with a reason.
 from __future__ import annotations
 
 import fnmatch
+from collections import Counter
 import os
 import stat as stat_mod
 from dataclasses import dataclass, field
@@ -23,6 +24,7 @@ from hidden_char_scan.detect import (
     filter_findings,
 )
 from hidden_char_scan.tables import (
+    BINARY_SIGNATURES,
     CODE_EXTENSIONS,
     CODE_NAMES,
     EXTRA_SCAN_EXTENSIONS,
@@ -57,10 +59,24 @@ class ScanResult:
     files_scanned: int = 0
     skipped: list[SkippedFile] = field(default_factory=list)
     errors: list[SkippedFile] = field(default_factory=list)
+    # Files seen while walking a directory whose type is not scanned by
+    # default (see --all-text), counted by extension. Not listed one by one.
+    ignored: Counter[str] = field(default_factory=Counter)
+    # True when --require-scan (require_scan) was set for this run.
+    require_scan: bool = False
+    # Set by --added-lines-only: findings left out because they are on lines
+    # the diff did not add or change, and files reported whole instead.
+    added_lines_only: bool = False
+    outside_added_lines: int = 0
+    whole_file: list[SkippedFile] = field(default_factory=list)
 
     @property
     def files_skipped(self) -> int:
         return len(self.skipped)
+
+    @property
+    def files_ignored(self) -> int:
+        return sum(self.ignored.values())
 
 
 @dataclass
@@ -70,6 +86,7 @@ class Discovery:
     files: list[tuple[Path, bool]] = field(default_factory=list)
     skipped: list[SkippedFile] = field(default_factory=list)
     errors: list[SkippedFile] = field(default_factory=list)
+    ignored: Counter[str] = field(default_factory=Counter)
 
 
 @dataclass
@@ -78,6 +95,13 @@ class ReadResult:
     skip_reason: str | None = None
     error: str | None = None
     oversize: bool = False
+    # The data contains NUL bytes. ``text`` stays None (as in 0.1.0) and
+    # ``binary_text`` holds a UTF-8 (surrogateescape) decoding so the caller
+    # can still scan it as text.
+    binary: bool = False
+    binary_text: str | None = None
+    # Name of a recognized binary file format, from its first bytes.
+    binary_format: str | None = None
 
 
 def _rel_display(path: Path, cwd: Path) -> str:
@@ -93,6 +117,12 @@ def _rel_display(path: Path, cwd: Path) -> str:
         return str(path.resolve().relative_to(cwd.resolve()))
     except (ValueError, OSError):
         return str(path)
+
+
+def display_path(path: Path, cwd: Path) -> str:
+    """The path as it appears in reports when scanning from ``cwd``."""
+
+    return _rel_display(path, cwd)
 
 
 def _os_reason(exc: OSError) -> str:
@@ -130,6 +160,27 @@ def _has_shebang(path: Path) -> bool:
         return False
 
 
+def is_text_type(path: Path | str | None) -> bool:
+    """True if the name has a source or document extension (or a known name)."""
+
+    if not path:
+        return False
+    pure = PurePosixPath(str(path).replace("\\", "/"))
+    suffix = pure.suffix.lower()
+    if suffix in DEFAULT_EXTENSIONS:
+        return True
+    return suffix == "" and pure.name.lower() in DEFAULT_NAMES
+
+
+def binary_format_of(data: bytes) -> str | None:
+    """Name of a recognized binary file format, from the first bytes, if any."""
+
+    for signature, name in BINARY_SIGNATURES:
+        if data.startswith(signature):
+            return name
+    return None
+
+
 def is_target_file(path: Path, *, all_text: bool) -> bool:
     """True if a file found while walking a directory should be scanned."""
 
@@ -149,8 +200,10 @@ def is_target_file(path: Path, *, all_text: bool) -> bool:
 def read_text_file(path: Path, max_bytes: int = 0) -> ReadResult:
     """Read and decode a file.
 
-    * NUL bytes mean binary: skipped with a reason.
-    * A UTF-16 byte order mark selects UTF-16.
+    * NUL bytes mark the data as binary (``binary=True``). The text is still
+      decoded so callers can scan it when the file is a source or document
+      type, or was named explicitly (see :func:`_handle_binary`).
+    * A UTF-16 or UTF-32 byte order mark selects that encoding.
     * Everything else is decoded as UTF-8 with ``surrogateescape`` so invalid
       bytes are kept (as U+DC80..U+DCFF) and reported by the ``ENCODING``
       detector instead of hiding the rest of the file.
@@ -175,7 +228,12 @@ def decode_bytes(data: bytes, max_bytes: int = 0) -> ReadResult:
             oversize=True,
         )
     if data.startswith((b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff")):
-        return ReadResult(skip_reason="UTF-32 text is not supported")
+        try:
+            return ReadResult(text=data.decode("utf-32"))
+        except UnicodeDecodeError:
+            return ReadResult(
+                error="starts with a UTF-32 byte order mark but is not valid UTF-32"
+            )
     if data.startswith((b"\xff\xfe", b"\xfe\xff")):
         try:
             return ReadResult(text=data.decode("utf-16"))
@@ -184,7 +242,12 @@ def decode_bytes(data: bytes, max_bytes: int = 0) -> ReadResult:
                 error="starts with a UTF-16 byte order mark but is not valid UTF-16"
             )
     if b"\x00" in data:
-        return ReadResult(skip_reason="binary (contains a NUL byte)")
+        return ReadResult(
+            skip_reason="binary (contains a NUL byte)",
+            binary=True,
+            binary_text=data.decode("utf-8", errors="surrogateescape"),
+            binary_format=binary_format_of(data),
+        )
     return ReadResult(text=data.decode("utf-8", errors="surrogateescape"))
 
 
@@ -266,8 +329,11 @@ def discover(
                             )
                         )
                     continue
-                if file_path.is_file() and is_target_file(file_path, all_text=all_text):
-                    add(file_path, False)
+                if file_path.is_file():
+                    if is_target_file(file_path, all_text=all_text):
+                        add(file_path, False)
+                    else:
+                        disc.ignored[file_path.suffix.lower() or "(no extension)"] += 1
     return disc
 
 
@@ -297,6 +363,64 @@ def _scan_decoded(
     result.findings.extend(findings)
 
 
+NUL_SCANNED_REASON = (
+    "contains NUL bytes, so it is not clean text; it was scanned as text and "
+    "is reported as an error so it cannot pass as clean"
+)
+
+
+def _handle_binary(
+    read: ReadResult,
+    display: str,
+    config: ScanConfig,
+    result: ScanResult,
+    *,
+    origin: str,
+    context: bool,
+    type_name: str | None = None,
+    name_hint: str | None = None,
+) -> None:
+    """Decide what to do with data that contains NUL bytes.
+
+    ``origin`` is ``walk`` (found while walking a directory), ``explicit``
+    (named on the command line or in a tool call), ``git`` (listed by
+    ``--git-staged`` or ``--git-diff``), or ``stdin``.
+
+    * A source or document type (by extension, well-known name, or a ``#!``
+      line) is scanned as text, and the file is also an error, so the run
+      can never end as a clean OK.
+    * Anything else named explicitly or read from standard input is an
+      error. It is scanned as text too unless it starts with the signature
+      of a known binary format.
+    * A changed or staged file from git is scanned and reported as an error
+      the same way, unless it is a recognized binary format (an image,
+      archive, font, ...), which is listed as skipped.
+    * Files found while walking a directory (only with ``--all-text``, or
+      with a non-text extension) are listed as skipped, as before.
+    """
+
+    text = read.binary_text
+    assert text is not None
+    text_type = is_text_type(type_name or display) or text.startswith("#!")
+    known = read.binary_format
+    if text_type or (origin in ("explicit", "git", "stdin") and known is None):
+        _scan_decoded(text, display, config, result, context=context, name_hint=name_hint)
+        result.errors.append(SkippedFile(display, NUL_SCANNED_REASON))
+        return
+    if origin in ("explicit", "stdin"):
+        result.errors.append(
+            SkippedFile(
+                display,
+                f"binary ({known}, contains NUL bytes); named explicitly, so this is an error",
+            )
+        )
+        return
+    if origin == "git":
+        result.skipped.append(SkippedFile(display, f"binary ({known})"))
+        return
+    result.skipped.append(SkippedFile(display, read.skip_reason or "binary (contains a NUL byte)"))
+
+
 def _scan_discovered(
     files: list[tuple[Path, bool]],
     config: ScanConfig,
@@ -304,6 +428,7 @@ def _scan_discovered(
     *,
     cwd: Path,
     context: bool,
+    from_git: bool = False,
 ) -> None:
     for file_path, explicit in files:
         display = _rel_display(file_path, cwd)
@@ -313,6 +438,10 @@ def _scan_discovered(
         read = read_text_file(file_path, config.max_bytes)
         if read.error is not None:
             result.errors.append(SkippedFile(display, read.error))
+            continue
+        if read.binary:
+            origin = "git" if from_git else ("explicit" if explicit else "walk")
+            _handle_binary(read, display, config, result, origin=origin, context=context)
             continue
         if read.skip_reason is not None:
             if read.oversize and explicit:
@@ -343,6 +472,7 @@ def scan_paths(
     disc = discover(paths, skip_vcs=config.skip_vcs, all_text=config.all_text, cwd=cwd)
     result.skipped.extend(disc.skipped)
     result.errors.extend(disc.errors)
+    result.ignored.update(disc.ignored)
     _scan_discovered(disc.files, config, result, cwd=cwd, context=context)
     return result
 
@@ -354,6 +484,7 @@ def scan_named_files(
     cwd: Path | None = None,
     context: bool = True,
     result: ScanResult | None = None,
+    from_git: bool = True,
 ) -> ScanResult:
     """Scan exactly these files (each treated as named explicitly).
 
@@ -374,7 +505,53 @@ def scan_named_files(
             result.errors.append(SkippedFile(display, "path does not exist"))
         else:
             todo.append((path, True))
-    _scan_discovered(todo, config, result, cwd=cwd, context=context)
+    _scan_discovered(todo, config, result, cwd=cwd, context=context, from_git=from_git)
+    return result
+
+
+NOTHING_SCANNED_PATH = "<no files>"
+NOTHING_SCANNED_REASON = (
+    "no files were scanned and --require-scan (require_scan) is set, so "
+    "this run cannot pass as clean"
+)
+
+
+def enforce_require_scan(result: ScanResult, config: ScanConfig) -> ScanResult:
+    """With ``require_scan``, record an error when no file was scanned.
+
+    The error makes the exit status 2 and the JSON ``result`` ``error``.
+    Without ``require_scan`` nothing changes (the run is OK with a note).
+    """
+
+    result.require_scan = config.require_scan
+    if config.require_scan and result.files_scanned == 0:
+        result.errors.append(SkippedFile(NOTHING_SCANNED_PATH, NOTHING_SCANNED_REASON))
+    return result
+
+
+def limit_to_added_lines(
+    result: ScanResult, lines_by_path: dict[str, "set[int] | str"]
+) -> ScanResult:
+    """Keep only findings on added or changed lines (``--added-lines-only``).
+
+    ``lines_by_path`` maps a displayed path to the set of added line numbers,
+    or to a reason string when the file is reported whole (a new file, a
+    binary diff, a file git could not diff, ...). A finding whose path is
+    not in the map is always kept, so nothing is dropped by accident.
+    """
+
+    result.added_lines_only = True
+    kept: list[Finding] = []
+    for finding in result.findings:
+        allowed = lines_by_path.get(finding.path or "")
+        if allowed is None or isinstance(allowed, str) or finding.line in allowed:
+            kept.append(finding)
+        else:
+            result.outside_added_lines += 1
+    result.findings = kept
+    for path, value in sorted(lines_by_path.items()):
+        if isinstance(value, str):
+            result.whole_file.append(SkippedFile(path, value))
     return result
 
 
@@ -390,13 +567,25 @@ def scan_bytes(
     name_hint: str | None = None,
     context: bool = True,
     result: ScanResult | None = None,
+    origin: str = "stdin",
 ) -> ScanResult:
-    """Scan in-memory bytes (standard input) as one named input."""
+    """Scan in-memory bytes (standard input, or a staged blob) as one input."""
 
     result = result if result is not None else ScanResult()
     read = decode_bytes(data, config.max_bytes)
     if read.error is not None:
         result.errors.append(SkippedFile(display, read.error))
+    elif read.binary:
+        _handle_binary(
+            read,
+            display,
+            config,
+            result,
+            origin=origin,
+            context=context,
+            type_name=name_hint if origin == "stdin" else display,
+            name_hint=name_hint,
+        )
     elif read.skip_reason is not None:
         if read.oversize:
             result.errors.append(
@@ -485,5 +674,7 @@ def scan_index_entries(
         if entry.content is None:
             result.errors.append(SkippedFile(display, "could not read the staged blob"))
             continue
-        scan_bytes(entry.content, config, display=display, context=context, result=result)
+        scan_bytes(
+            entry.content, config, display=display, context=context, result=result, origin="git"
+        )
     return result

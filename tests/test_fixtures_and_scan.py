@@ -123,9 +123,11 @@ def test_binary_is_skipped(fixtures_dir: Path) -> None:
     assert read.text is None
     assert read.skip_reason is not None
     assert "NUL" in read.skip_reason
+    # Since 0.1.1 a binary file named explicitly is an error, not a quiet skip.
     result = scan_paths([fixtures_dir / "binary.dat"], ScanConfig(), cwd=fixtures_dir)
-    assert result.files_scanned == 0
-    assert result.files_skipped == 1
+    assert result.files_skipped == 0
+    assert len(result.errors) == 1
+    assert result.errors[0].path.endswith("binary.dat")
 
 
 def test_skip_vcs_directory(tmp_path: Path) -> None:

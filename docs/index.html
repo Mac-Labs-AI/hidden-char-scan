@@ -24,7 +24,7 @@
             <li>MIT License</li>
             <li>Python 3.11+</li>
             <li>Standard library</li>
-            <li>15 detectors</li>
+            <li>16 detectors</li>
             <li>Detector only</li>
           </ul>
           <p class="hcs-credit">Built for <a href="https://hackweek.opensuse.org/26/projects/hidden-char-scan">openSUSE Hack Week 26</a>.</p>
@@ -71,7 +71,7 @@
       <section id="flags">
         <p class="section-kicker">Detectors</p>
         <h2>What it flags</h2>
-        <p>Fifteen detectors cover hidden format characters, bidirectional controls, lookalike letters, unusual spaces, encoding damage, and related controls. Severity is chosen so the default <code><span class="hcs-dd">--</span>fail-on medium</code> stays useful. A paragraph of Russian is not flagged just because it is not Latin. A zero-width joiner in an emoji sequence is information-only by default.</p>
+        <p>Sixteen detectors cover hidden format characters, bidirectional controls, lookalike letters, unusual spaces, encoding damage, related controls, and escape sequences for hidden characters in JSON, TOML, and YAML. Severity is chosen so the default <code><span class="hcs-dd">--</span>fail-on medium</code> stays useful. A paragraph of Russian is not flagged just because it is not Latin. A zero-width joiner in an emoji sequence or after an Indic virama is information-only by default, and an emoji keycap is not reported.</p>
         <dl class="codes">
           <div class="code-item"><dt>BIDI</dt><dd>Bidirectional controls that can change the visual order of a line.</dd></div>
           <div class="code-item"><dt>INVISIBLE</dt><dd>Format characters that are usually invisible, such as a zero-width space.</dd></div>
@@ -88,6 +88,7 @@
           <div class="code-item"><dt>ENCODING</dt><dd>A byte that is not valid UTF-8, reported as <code>0xFF</code>. The rest of the file is still scanned.</dd></div>
           <div class="code-item"><dt>NONCHARACTER</dt><dd>Unicode noncharacters.</dd></div>
           <div class="code-item"><dt>REPLACEMENT</dt><dd>U+FFFD, usually a sign that text was damaged by an earlier decoding step.</dd></div>
+          <div class="code-item"><dt>ESCAPED</dt><dd>In JSON, TOML, and YAML: an escape such as <code>\u202e</code> that stands for a hidden or control character. Each escape is reported on its own as <code>U+XXXX</code>; escapes are never joined into text.</dd></div>
         </dl>
       </section>
 
@@ -99,7 +100,9 @@
           <li>It does not rewrite or &ldquo;fix&rdquo; files.</li>
           <li>It is not a general security auditor, and it does not judge the meaning of a file.</li>
           <li>It does not ship a full Unicode Security Mechanisms confusable database. The lookalike list is a curated subset, built with the standard library.</li>
-          <li>It does not scan binaries, follow directory symbolic links, or read UTF-32 files.</li>
+          <li>It does not scan binary files or follow symbolic links found while walking a directory. A text file that contains NUL bytes is still scanned, and it is reported as an error.</li>
+          <li>It never reports private-use or unassigned code points, and it does not flag a word made entirely of lookalike letters on a line with no Latin letters.</li>
+          <li>Directory scans read known source, document, and config types and count the files they did not read; <code><span class="hcs-dd">--</span>all-text</code> reads every non-binary file.</li>
         </ul>
       </section>
 
@@ -120,20 +123,23 @@ hidden-char-scan <span class="hcs-dd">--</span>strict <span class="hcs-dd">--</s
       <section id="integrations">
         <p class="section-kicker">Integrations</p>
         <h2>Beyond a one-off scan</h2>
-        <p>The same detector, with the same exit status, can be run by an agent, a hook, or CI. Exit <code>0</code> means nothing reached the <code><span class="hcs-dd">--</span>fail-on</code> threshold, <code>1</code> means a finding did, and <code>2</code> means the run was not fully checked: usage, git, unreadable input, or a bad baseline. An error is not a clean result.</p>
+        <p>The same detector, with the same exit status, can be run by an agent, a hook, or CI. Exit <code>0</code> means nothing reached the <code><span class="hcs-dd">--</span>fail-on</code> threshold, <code>1</code> means a finding did, and <code>2</code> means the run was not fully checked: usage, git, unreadable input, a bad baseline, or, with <code><span class="hcs-dd">--</span>require-scan</code>, no file scanned at all. An error is not a clean result.</p>
         <p>Any AI that can run a shell command can call the CLI directly. Portable instructions are in <code>skills/hidden-char-scan/SKILL.md</code>. The command line is the primary interface; MCP is optional.</p>
         <pre><code>python -m hidden_char_scan <span class="hcs-dd">--</span>json PATH...
 hidden-char-scan <span class="hcs-dd">--</span>git-staged
 hidden-char-scan <span class="hcs-dd">--</span>git-diff=origin/main...HEAD
+hidden-char-scan <span class="hcs-dd">--</span>git-diff=origin/main...HEAD <span class="hcs-dd">--</span>added-lines-only
+hidden-char-scan <span class="hcs-dd">--</span>require-scan .
 printf '%s' "$TEXT" | hidden-char-scan <span class="hcs-dd">--</span>json <span class="hcs-dd">--</span>stdin
 hidden-char-scan <span class="hcs-dd">--</span>sarif -o results.sarif .
 hidden-char-scan <span class="hcs-dd">--</span>write-baseline hcs-baseline.json .
 hidden-char-scan <span class="hcs-dd">--</span>baseline hcs-baseline.json .
 python -m hidden_char_scan.mcp</code></pre>
         <p><code><span class="hcs-dd">--</span>git-staged</code> and <code><span class="hcs-dd">--</span>git-diff=REF</code> scan only the files git reports as changed. Write the equals form so a path is not mistaken for a ref. If git is missing, the directory is not a repository, or the ref is bad, the tool exits <code>2</code>; it never silently scans everything. <code><span class="hcs-dd">--</span>git-staged</code> reads the index, the content that would actually be committed, not later working-tree edits. Standard input is accepted as <code>-</code> or <code><span class="hcs-dd">--</span>stdin</code>, and is shown as <code>&lt;stdin&gt;</code>.</p>
+        <p><code><span class="hcs-dd">--</span>added-lines-only</code>, with <code><span class="hcs-dd">--</span>git-staged</code> or <code><span class="hcs-dd">--</span>git-diff</code>, reports only findings on lines the diff adds or changes, from <code>git diff <span class="hcs-dd">--</span>unified=0</code>. New, renamed, and binary files, and files git cannot diff line by line, are reported whole and listed in the summary, so nothing is dropped silently. A baseline still works with it.</p>
         <p>Each finding includes a sanitized snippet of the surrounding line. Hidden characters appear as <code>U+XXXX</code>, invalid bytes as <code>0xNN</code>, and the same marks in the line as <code>&lt;U+XXXX&gt;</code>. <code><span class="hcs-dd">--</span>no-context</code> leaves the snippet out.</p>
-        <p><code><span class="hcs-dd">--</span>write-baseline PATH</code> records current findings; <code><span class="hcs-dd">--</span>baseline PATH</code> then fails only on new ones. A baseline is for known, accepted findings, not a way to hide them. The fingerprint is path, line, column, detector, and code (<code>U+XXXX</code>, or <code>0xNN</code> for <code>ENCODING</code>).</p>
-        <p><code><span class="hcs-dd">--</span>sarif</code> writes a SARIF 2.1.0 report. A GitHub Actions example in <code>examples/github-actions/hidden-char-scan.yml</code> runs <code><span class="hcs-dd">--</span>fail-on medium <span class="hcs-dd">--</span>sarif</code>, uploads that report with <code>if: always()</code>, and includes an optional job that scans only the files a pull request changed, using <code><span class="hcs-dd">--</span>git-diff</code>. The example has not been run on GitHub from this tree. A pre-commit example is in <code>examples/pre-commit-config.yaml</code> (install the package first so the command is on <code>PATH</code>). <code>.pre-commit-hooks.yaml</code> lets you use the public repository as a <code>repo:</code> hook; there are no release tags yet, so pin <code>rev:</code> to a commit SHA.</p>
+        <p><code><span class="hcs-dd">--</span>write-baseline PATH</code> records current findings; <code><span class="hcs-dd">--</span>baseline PATH</code> then fails only on new ones. A baseline is for known, accepted findings, not a way to hide them. <code><span class="hcs-dd">--</span>require-scan</code> (or <code>require_scan = true</code>) turns a run that scanned no files into an error, which is the setting to use for a full-tree CI scan. The fingerprint is path, line, column, detector, and code (<code>U+XXXX</code>, or <code>0xNN</code> for <code>ENCODING</code>).</p>
+        <p><code><span class="hcs-dd">--</span>sarif</code> writes a SARIF 2.1.0 report. A GitHub Actions example in <code>examples/github-actions/hidden-char-scan.yml</code> runs <code><span class="hcs-dd">--</span>fail-on medium <span class="hcs-dd">--</span>sarif</code> with <code><span class="hcs-dd">--</span>require-scan</code>, uploads that report with <code>if: always()</code>, and includes an optional job that scans only the files a pull request changed, using <code><span class="hcs-dd">--</span>git-diff</code>. The example has not been run on GitHub from this tree. A pre-commit example is in <code>examples/pre-commit-config.yaml</code> (install the package first so the command is on <code>PATH</code>). <code>.pre-commit-hooks.yaml</code> lets you use the public repository as a <code>repo:</code> hook; there are no release tags yet, so pin <code>rev:</code> to a commit SHA.</p>
         <p>For agents that speak the Model Context Protocol, <code>python -m hidden_char_scan.mcp</code> or the <code>hidden-char-scan-mcp</code> console script starts a standard-library stdio server with two read-only tools, <code>scan_paths</code> and <code>scan_text</code>. Example client configs in <code>examples/mcp/</code> use the placeholder <code>/ABSOLUTE/PATH/TO/VENV/bin/python</code>. The server has not been submitted to an MCP registry. It has been tried from this tree against the official MCP Python SDK over stdio, and against the MCP Inspector command-line client. Both listed only the two read-only tools, and <code>scan_text</code> did not return the input text.</p>
       </section>
 

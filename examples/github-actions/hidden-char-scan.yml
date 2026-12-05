@@ -36,12 +36,18 @@ jobs:
 
       # The package is standard-library only. From a checkout of this project:
       #   python -m pip install ./path/to/hidden-char-scan
-      # Once it is published to a package index, use: python -m pip install hidden-char-scan
+      # Once it is published to a package index, pin an exact version, for
+      # example: python -m pip install hidden-char-scan==0.1.1
       - name: Install hidden-char-scan
         run: python -m pip install .
 
+      # The summary line in the log says how many files were not scanned
+      # because of their file type. If your project uses types the default
+      # list does not cover, add --all-text to scan every non-binary file.
+      # --require-scan makes a run that scanned no files at all an error
+      # (exit 2) instead of "Result: OK, but no files were scanned.".
       - name: Scan (fails at --fail-on)
-        run: hidden-char-scan --fail-on medium --sarif -o hidden-char-scan.sarif .
+        run: hidden-char-scan --fail-on medium --sarif -o hidden-char-scan.sarif --require-scan .
 
       - name: Upload SARIF to code scanning
         if: always() && hashFiles('hidden-char-scan.sarif') != ''
@@ -67,5 +73,9 @@ jobs:
           python-version: "3.12"
       - name: Install hidden-char-scan
         run: python -m pip install .
+      # No --require-scan here: a pull request that only changes images
+      # legitimately scans nothing. Add --added-lines-only to report only
+      # findings on lines the pull request adds or changes (new, renamed, and
+      # binary files are still reported whole).
       - name: Scan changed files
         run: hidden-char-scan --fail-on medium --git-diff="origin/${{ github.base_ref }}...HEAD"

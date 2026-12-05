@@ -65,12 +65,16 @@ def test_invalid_byte_alone_fails_default_but_not_fail_on_high(tmp_path: Path) -
     assert main(["--fail-on", "high", str(path)]) == 0
 
 
-def test_nul_still_means_binary(tmp_path: Path) -> None:
+def test_nul_in_text_file_is_scanned_and_is_an_error(tmp_path: Path) -> None:
+    # Since 0.1.1: a text-type file with a NUL byte is scanned as text and is
+    # also an error, so it can never pass as clean.
     path = tmp_path / "x.txt"
     path.write_bytes(b"a\x00b\xff")
     result = scan_paths([path], ScanConfig(), cwd=tmp_path)
-    assert result.files_scanned == 0
-    assert result.skipped[0].reason.startswith("binary")
+    assert result.files_scanned == 1
+    assert result.skipped == []
+    assert "NUL" in result.errors[0].reason
+    assert {f.code for f in result.findings} >= {"CONTROL", "ENCODING"}
 
 
 # --- 2. unreadable files and walk errors ------------------------------------

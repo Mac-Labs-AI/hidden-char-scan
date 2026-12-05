@@ -12,7 +12,7 @@ python -m hidden_char_scan --json PATH [PATH ...]
 ```
 
 Exit 0 is clean, 1 is a finding at the `--fail-on` level, 2 is an error
-(not fully scanned). The tool only detects; it never edits files, and it must not
+(not fully scanned; with `--require-scan`, also a run that scanned no files). The tool only detects; it never edits files, and it must not
 be used to create or insert hidden characters.
 
 Project: [project page](https://mac-labs-ai.github.io/hidden-char-scan/),

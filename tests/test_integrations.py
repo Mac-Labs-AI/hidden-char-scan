@@ -14,6 +14,20 @@ from hidden_char_scan.cli import main
 from hidden_char_scan.config import load_toml_file
 
 ROOT = Path(__file__).resolve().parent.parent
+# Files that live only in the git repository, not in the source distribution.
+# Distro packagers run the tests from the unpacked sdist, so tests that read
+# these skip there. In a git checkout a missing file is still a failure.
+REPO_ONLY = {
+    ROOT / "hackweek-project-page.md",
+    ROOT / ".github" / "workflows" / "test.yml",
+    ROOT / ".github" / "workflows" / "scan.yml",
+}
+IN_CHECKOUT = (ROOT / ".git").exists()
+
+
+def _need(path: Path) -> None:
+    if path in REPO_ONLY and not IN_CHECKOUT and not path.exists():
+        pytest.skip(f"{path.name} is only in the git repository, not the sdist")
 SKILL = ROOT / "skills" / "hidden-char-scan" / "SKILL.md"
 DOC_FILES = [
     ROOT / "README.md",
@@ -31,11 +45,13 @@ DOC_FILES = [
 
 @pytest.mark.parametrize("path", DOC_FILES, ids=lambda p: p.name)
 def test_shipped_text_is_plain_ascii_and_clean(path: Path) -> None:
+    _need(path)
     assert main(["--quiet", str(path)]) == 0
 
 
 @pytest.mark.parametrize("path", DOC_FILES, ids=lambda p: p.name)
 def test_no_machine_names_home_paths_or_vendor_links(path: Path) -> None:
+    _need(path)
     text = path.read_text(encoding="utf-8").lower()
     # The project's own live demo Space is the only Hugging Face Space link allowed.
     text = text.replace("https://huggingface.co/spaces/mackenzietechdocs/hidden-char-scan", "")
@@ -64,6 +80,8 @@ def test_github_action_example_installs_and_fails_at_fail_on() -> None:
 
 
 def test_repo_workflows_are_separate_from_the_example() -> None:
+    _need(ROOT / ".github" / "workflows" / "test.yml")
+    _need(ROOT / ".github" / "workflows" / "scan.yml")
     example = (ROOT / "examples" / "github-actions" / "hidden-char-scan.yml").read_text()
     test_wf = (ROOT / ".github" / "workflows" / "test.yml").read_text()
     scan_wf = (ROOT / ".github" / "workflows" / "scan.yml").read_text()
